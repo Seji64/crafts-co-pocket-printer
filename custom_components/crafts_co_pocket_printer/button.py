@@ -27,6 +27,7 @@ class _BaseButton(ButtonEntity):
 
     def __init__(self, printer_obj: DpL1sPrinter, name: str) -> None:
         self._printer = printer_obj
+        self._attr_unique_id = f"{printer_obj.address}_{self._attr_translation_key}"
         self._attr_device_info = {
             "identifiers": {(DOMAIN, printer_obj.address)},
             "manufacturer": "Xiamen Print Future Technology",

@@ -1,0 +1,122 @@
+print_text:
+  name: Print text
+  description: Print text on the thermal pocket printer.
+  fields:
+    address:
+      name: Bluetooth address
+      description: Optional when only one printer is configured.
+      required: false
+      selector:
+        text:
+    text:
+      name: Text
+      description: Text to print (multi-line allowed).
+      required: true
+      selector:
+        text:
+          multiline: true
+    density:
+      name: Density
+      description: Print darkness 0 (light) to 2 (dark).
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 2
+          step: 1
+    copies:
+      name: Copies
+      required: false
+      selector:
+        number:
+          min: 1
+          max: 10
+          step: 1
+    label:
+      name: Label mode
+      description: Use label/sticker paper with gap detection.
+      required: false
+      selector:
+        boolean:
+    font_size:
+      name: Font size
+      required: false
+      selector:
+        number:
+          min: 16
+          max: 96
+          step: 1
+
+print_image:
+  name: Print image
+  description: Print an image from a URL or base64 data.
+  fields:
+    address:
+      name: Bluetooth address
+      required: false
+      selector:
+        text:
+    url:
+      name: Image URL
+      required: false
+      selector:
+        text:
+    image_data:
+      name: Image data (base64)
+      required: false
+      selector:
+        text:
+    density:
+      name: Density
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 2
+          step: 1
+    copies:
+      name: Copies
+      required: false
+      selector:
+        number:
+          min: 1
+          max: 10
+          step: 1
+    label:
+      name: Label mode
+      required: false
+      selector:
+        boolean:
+    invert:
+      name: Invert
+      required: false
+      selector:
+        boolean:
+
+print_test:
+  name: Print test pattern
+  description: Print a test pattern.
+  fields:
+    address:
+      name: Bluetooth address
+      required: false
+      selector:
+        text:
+    density:
+      name: Density
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 2
+          step: 1
+
+get_info:
+  name: Get printer info
+  description: Query model, firmware, battery and status. Returns the info as service response.
+  fields:
+    address:
+      name: Bluetooth address
+      required: false
+      selector:
+        text:

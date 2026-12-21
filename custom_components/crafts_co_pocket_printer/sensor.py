@@ -30,6 +30,7 @@ class _BaseSensor(SensorEntity):
     ) -> None:
         self._printer = printer_obj
         self._refresh_on_add = refresh_on_add
+        self._attr_unique_id = f"{printer_obj.address}_{self._attr_translation_key}"
         self._attr_device_info = {
             "identifiers": {(DOMAIN, printer_obj.address)},
             "manufacturer": "Xiamen Print Future Technology",

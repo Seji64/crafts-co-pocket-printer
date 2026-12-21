@@ -64,6 +64,16 @@ class DpL1sPrinter:
             self.hass, self.address, connectable=True
         )
         if device is None:
+            # Give AUTO scanners a chance to see a printer that only
+            # advertises sporadically, then try once more.
+            try:
+                await bluetooth.async_request_active_scan(self.hass, duration=10)
+            except Exception:  # noqa: BLE001 - scan request is best effort
+                _LOGGER.debug("Active scan request failed", exc_info=True)
+            device = bluetooth.async_ble_device_from_address(
+                self.hass, self.address, connectable=True
+            )
+        if device is None:
             reason = bluetooth.async_address_reachability_diagnostics(
                 self.hass,
                 self.address,
