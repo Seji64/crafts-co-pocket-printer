@@ -137,6 +137,46 @@ def test_empty_elements_raises():
     raise AssertionError("empty elements should raise")
 
 
+def test_fetch_template_list_url_encodes_name():
+    class _Resp:
+        def __init__(self, payload):
+            self._payload = payload
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        def raise_for_status(self):
+            pass
+
+        async def json(self):
+            return self._payload
+
+    class _Session:
+        def __init__(self):
+            self.url = None
+
+        def get(self, url):
+            self.url = url
+            return _Resp({"code": 200, "total": 1, "data": [
+                {"id": "X1", "name": "Me & Co", "template_id": 1052,
+                 "width": 30.0, "height": 14.0, "preview_url": "https://x/p.png",
+                 "created_at": "2026-01-01"}
+            ]})
+
+    session = _Session()
+    result = asyncio.run(
+        server_templates.fetch_template_list(session, page=2, per_page=5, name="Me & Co")
+    )
+    assert "name=Me+%26+Co" in session.url, session.url
+    assert "page=2&per_page=5" in session.url
+    assert result["total"] == 1
+    assert result["templates"][0]["id"] == "X1"
+    assert result["templates"][0]["width_mm"] == 30.0
+
+
 async def _no_fetch(url):  # pragma: no cover - tests without images
     raise AssertionError(f"unexpected fetch: {url}")
 

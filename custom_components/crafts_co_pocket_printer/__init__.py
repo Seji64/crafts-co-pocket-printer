@@ -130,9 +130,12 @@ class DpL1sPrinter:
         except Exception as exc:  # noqa: BLE001 - surface fetch failures as HA errors
             raise HomeAssistantError(f"Could not fetch server template {template_id}: {exc}") from exc
         if preview:
-            img = await server_templates_lib.fetch_preview_image(
-                session, template.get("preview_url") or ""
-            )
+            try:
+                img = await server_templates_lib.fetch_preview_image(
+                    session, template.get("preview_url") or ""
+                )
+            except Exception as exc:  # noqa: BLE001 - surface fetch failures as HA errors
+                raise HomeAssistantError(f"Could not fetch preview for template {template_id}: {exc}") from exc
             img = printer_lib.prepare_image(img)
         else:
             async def _get_bytes(url: str) -> bytes:

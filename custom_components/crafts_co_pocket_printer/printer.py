@@ -215,7 +215,7 @@ async def _write_chunked(client: Any, data: bytes) -> int:
             chunk_size = min(
                 chunk_size, char.max_write_without_response_size
             )
-    _LOGGER.info(
+    _LOGGER.debug(
         "Writing %d bytes in %d-byte chunks (max_write_without_response_size=%s)",
         len(data),
         chunk_size,
@@ -226,7 +226,7 @@ async def _write_chunked(client: Any, data: bytes) -> int:
         await _write(client, data[sent : sent + chunk_size])
         sent += chunk_size
         await asyncio.sleep(0.05)
-    _LOGGER.info("Write complete: %d bytes sent", sent)
+    _LOGGER.debug("Write complete: %d bytes sent", sent)
     return chunk_size
 
 
@@ -254,7 +254,7 @@ async def query_info(client: Any, session: PrinterSession) -> dict[str, Any]:
         # First response belongs to this query; later packets may be
         # delayed leftovers from previous queries.
         raw = session.first
-        _LOGGER.info(
+        _LOGGER.debug(
             "Info query %s cmd=%s -> %d response(s): %s",
             label,
             cmd.hex(),
@@ -295,7 +295,7 @@ async def print_image_to_client(
     started = asyncio.get_running_loop().time()
     bitmap_data, width_bytes, height_px = image_to_bitmap(img, width_px)
     gs_command = build_gs_v0(bitmap_data, width_bytes, height_px)
-    _LOGGER.info(
+    _LOGGER.debug(
         "Print job: %dx%d px, %d bitmap bytes, density=%s copies=%d label=%s",
         width_px, height_px, len(bitmap_data), density, copies, label_mode,
     )
@@ -303,11 +303,11 @@ async def print_image_to_client(
     if density is not None:
         await _command(client, bytes([0x10, 0xFF, 0x10, 0x00, max(0, min(2, density))]))
     for copy in range(copies):
-        _LOGGER.info("Print copy %d/%d: enable", copy + 1, copies)
+        _LOGGER.debug("Print copy %d/%d: enable", copy + 1, copies)
         await _command(client, bytes([0x10, 0xFF, 0xF1, 0x03]))  # enable
-        _LOGGER.info("Print copy %d/%d: wake", copy + 1, copies)
+        _LOGGER.debug("Print copy %d/%d: wake", copy + 1, copies)
         await _command(client, bytes(12))  # wake up
-        _LOGGER.info("Print copy %d/%d: sending bitmap", copy + 1, copies)
+        _LOGGER.debug("Print copy %d/%d: sending bitmap", copy + 1, copies)
         if label_mode and copy == 0:
             await _command(client, bytes([0x1F, 0x11, 0x51]))
         chunk_size = await _write_chunked(client, gs_command)

@@ -21,6 +21,7 @@ import logging
 from datetime import datetime, timedelta
 from io import BytesIO
 from typing import Any, Awaitable, Callable
+from urllib.parse import urlencode
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -38,7 +39,6 @@ CANVAS_WIDTH = 600.0
 _SCALE = DEFAULT_WIDTH / CANVAS_WIDTH  # 0.64 px per editor unit
 
 GetBytes = Callable[[str], Awaitable[bytes]]
-GetJson = Callable[[str], Awaitable[dict[str, Any]]]
 
 
 async def _fetch_json(session: Any, url: str) -> dict[str, Any]:
@@ -52,7 +52,8 @@ async def _fetch_json(session: Any, url: str) -> dict[str, Any]:
 
 async def fetch_categories(session: Any, label_kind: str = "1") -> list[dict[str, Any]]:
     payload = await _fetch_json(
-        session, f"{API_BASE}/public/template_categories?labelKind={label_kind}"
+        session,
+        f"{API_BASE}/public/template_categories?{urlencode({'labelKind': label_kind})}",
     )
     return (payload.get("data") or {}).get("categories", [])
 
@@ -66,13 +67,13 @@ async def fetch_template_list(
     name: str | None = None,
     label_kind: str = "1",
 ) -> dict[str, Any]:
-    params = f"?page={page}&per_page={per_page}&labelKind={label_kind}"
+    params = {"page": page, "per_page": per_page, "labelKind": label_kind}
     if template_id:
-        params += f"&template_id={template_id}"
+        params["template_id"] = template_id
     if name:
-        params += f"&name={name}"
+        params["name"] = name
     payload = await _fetch_json(
-        session, f"{API_BASE}/app/flutter/public/template_list{params}"
+        session, f"{API_BASE}/app/flutter/public/template_list?{urlencode(params)}"
     )
     templates = []
     for item in payload.get("data", []):
@@ -139,19 +140,8 @@ def _draw_text(
     font = _font(float(el.get("fontSize", 32)) * _SCALE)
     lines = _wrap(draw, content, font, int(sw))
     align = el.get("textAlign", 1)
-    y = sy
-    for line in lines:
-        box = draw.textbbox((0, 0), line, font=font)
-        if align == 0:
-            x = sx
-        elif align == 2:
-            x = sx + sw - (box[2] - box[0])
-        else:
-            x = sx + (sw - (box[2] - box[0])) / 2
-        draw.text((x, y - box[1]), line, fill=0, font=font)
-        y += (box[3] - box[1]) + max(2, int(4 * _SCALE))
     if el.get("rotation"):
-        # Re-render rotated text on a patch and paste back.
+        # Draw on a patch first, then rotate the whole block once.
         patch = Image.new("L", (int(sw) + 8, int(sh) + 8), 255)
         pdraw = ImageDraw.Draw(patch)
         py = 4
@@ -167,6 +157,18 @@ def _draw_text(
             py += (box[3] - box[1]) + max(2, int(4 * _SCALE))
         rotated = patch.rotate(-float(el["rotation"]), expand=True, resample=Image.BICUBIC)
         img.paste(rotated, (int(sx) - (rotated.width - patch.width) // 2, int(sy) - (rotated.height - patch.height) // 2))
+        return
+    y = sy
+    for line in lines:
+        box = draw.textbbox((0, 0), line, font=font)
+        if align == 0:
+            x = sx
+        elif align == 2:
+            x = sx + sw - (box[2] - box[0])
+        else:
+            x = sx + (sw - (box[2] - box[0])) / 2
+        draw.text((x, y - box[1]), line, fill=0, font=font)
+        y += (box[3] - box[1]) + max(2, int(4 * _SCALE))
 
 
 def _format_time(el: dict[str, Any]) -> str:

@@ -84,13 +84,6 @@ def _draw_left(
     return int(y + (box[3] - box[1]))
 
 
-def _divider(draw: ImageDraw.ImageDraw, y: int) -> int:
-    draw.line(
-        [(_MARGIN, y), (DEFAULT_WIDTH - _MARGIN, y)], fill=0, width=2
-    )
-    return y + 16
-
-
 def _qr_image(content: str, size: int = _QR_SIZE) -> Image.Image:
     import qrcode
 

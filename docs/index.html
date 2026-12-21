@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crafts &amp; Co Pocket Printer — Vorlagen</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <h1>🖨️ Crafts &amp; Co Pocket Printer</h1>
+  <p class="sub">Vorlagen direkt vom Fichero-Server — drucken über Home Assistant</p>
+  <div class="toolbar">
+    <input id="search" type="search" placeholder="Suche …" aria-label="Suche">
+    <select id="category" aria-label="Kategorie">
+      <option value="">Alle Kategorien</option>
+    </select>
+    <button id="haSettings" type="button">⚙️ Home Assistant</button>
+  </div>
+</header>
+
+<main>
+  <section id="haPanel" class="panel" hidden>
+    <h2>Home Assistant verbinden</h2>
+    <p class="hint">Nur in diesem Browser gespeichert (<code>localStorage</code>), wird nie an einen Server gesendet. Ohne Verbindung kannst du YAML kopieren statt direkt zu drucken.</p>
+    <label>HA-URL <input id="haUrl" type="url" placeholder="https://ha.example.de"></label>
+    <label>Long-Lived Access Token <input id="haToken" type="password" placeholder="Bearer-Token aus HA-Profil"></label>
+    <label>Printer-Adresse (optional) <input id="haAddress" type="text" placeholder="10:22:33:B0:8A:E9"></label>
+    <div class="row">
+      <button id="haSave" type="button">Speichern</button>
+      <button id="haTest" type="button">Verbindung testen</button>
+      <span id="haStatus" class="status"></span>
+    </div>
+  </section>
+
+  <section id="detail" hidden>
+    <button id="back" type="button">← Zurück zur Übersicht</button>
+    <h2 id="detailTitle"></h2>
+    <div class="detail-grid">
+      <img id="detailPreview" alt="Vorschau">
+      <div>
+        <p id="detailMeta" class="hint"></p>
+        <form id="fieldForm"></form>
+        <div class="row">
+          <label>Dichte
+            <select id="density"><option value="">Standard</option><option value="0">0 (hell)</option><option value="1">1</option><option value="2">2 (dunkel)</option></select>
+          </label>
+          <label>Kopien <input id="copies" type="number" value="1" min="1" max="10"></label>
+          <label><input id="labelMode" type="checkbox"> Label-Modus</label>
+          <label><input id="previewMode" type="checkbox"> Vorschau-Bild drucken</label>
+        </div>
+        <div class="row">
+          <button id="printBtn" type="button" class="primary">🖨️ Drucken</button>
+          <button id="copyYaml" type="button">YAML kopieren</button>
+          <span id="printStatus" class="status"></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="gridWrap">
+    <p id="status" class="status"></p>
+    <div id="grid" class="grid"></div>
+    <div class="pager">
+      <button id="prevPage" type="button" disabled>← Zurück</button>
+      <span id="pageInfo"></span>
+      <button id="nextPage" type="button" disabled>Weiter →</button>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>Templates: © Fichero / Luck Jingle Server-API · Integration:
+  <a href="https://github.com/Seji64/crafts-co-pocket-printer">Seji64/crafts-co-pocket-printer</a></p>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>
