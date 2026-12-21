@@ -236,6 +236,16 @@ def parse_status(raw: bytes) -> list[str]:
     return [name for mask, name in STATUS_FLAGS if raw[0] & mask]
 
 
+async def query_info_raw(client: Any, session: PrinterSession) -> dict[str, Any]:
+    """Like query_info but returns every raw response hex per query."""
+    raw_info: dict[str, Any] = {}
+    for label, cmd in INFO_QUERIES:
+        session.clear()
+        await _command(client, cmd, wait=1.2)
+        raw_info[label] = [r.hex() for r in session.responses]
+    return raw_info
+
+
 async def query_info(client: Any, session: PrinterSession) -> dict[str, Any]:
     """Query model/version/serial/battery/density/status. Printer must be connected."""
     info: dict[str, Any] = {}
