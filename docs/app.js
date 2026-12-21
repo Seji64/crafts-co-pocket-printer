@@ -46,6 +46,7 @@ function makeCard(imageUrl, meta, onClick) {
   card.className = "card";
   const img = document.createElement("img");
   img.loading = "lazy";
+  img.referrerPolicy = "no-referrer"; // CDN blocks foreign referers (403)
   img.src = imageUrl;
   img.alt = "";
   card.appendChild(img);
