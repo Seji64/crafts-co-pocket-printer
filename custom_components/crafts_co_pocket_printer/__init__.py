@@ -149,8 +149,10 @@ class DpL1sPrinter:
                 )
             except ValueError as exc:
                 raise HomeAssistantError(str(exc)) from exc
+        # Label mode is opt-in only: a "gap" payload marks label-designed
+        # templates, but this printer is fed with continuous roll paper.
         if label_mode is None:
-            label_mode = (template.get("payload") or {}).get("paper") == "gap"
+            label_mode = False
         return await self.async_print_image(
             img, density=density, copies=copies, label_mode=label_mode
         )

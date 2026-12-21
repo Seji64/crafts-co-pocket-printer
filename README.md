@@ -25,7 +25,7 @@ Bluetooth address manually.
   - `crafts_co_pocket_printer.print_text` — `text`, optional `density` (0–2), `copies`, `label`, `font_size`
   - `crafts_co_pocket_printer.print_image` — `url` or base64 `image_data`, optional `density`, `copies`, `label`, `invert`
   - `crafts_co_pocket_printer.print_template` — `template` + `fields` (built-in label templates, see below), optional `density`, `copies`, `label` (gap-label mode)
-  - `crafts_co_pocket_printer.print_server_template` — `template` (server ID, e.g. `B1132`), optional `fields` (override element content by index or element id), `density`, `copies`, `label` (auto: on for `paper: gap`), `preview` (print the server preview image instead of rendering elements)
+  - `crafts_co_pocket_printer.print_server_template` — `template` (server ID, e.g. `B1132`), optional `fields` (override element content by index or element id), `density`, `copies`, `label` (opt-in; off by default even for `paper: gap` templates), `preview` (print the server preview image instead of rendering elements)
   - `crafts_co_pocket_printer.list_server_templates` — fetch the live catalog from the Fichero server (`page`, `per_page`, `template_id`, `name`, `label_kind`, `width`, `height` for Etikettendruck sizes, `categories`); returns `total`, `templates` and optionally `categories`
   - `crafts_co_pocket_printer.list_materials` — sticker catalog (`material_id`, `categories`); print via `print_image` with the cover URL
   - `crafts_co_pocket_printer.print_test` — optional `density`
@@ -37,8 +37,9 @@ configured.
 **Label mode:** `print_text`, `print_image`, `print_template` and
 `print_server_template` accept `label: true` for gap-fed label rolls
 (sends the label start / next-label / end commands instead of a paper
-feed). `print_server_template` defaults to label mode when the
-template's paper is `gap`.
+feed). Label mode is opt-in: pass `label: true` explicitly. A
+`paper: gap` payload only marks label-designed templates and does
+not enable label mode (the printer uses continuous roll paper).
 
 ## Server templates
 
@@ -148,7 +149,8 @@ data:
 ```
 
 2. Print one by its server id. Elements are rendered locally;
-   `label` turns on automatically for `paper: gap` templates:
+   Label mode stays off by default — set `label: true` only for
+   gap-fed label rolls:
 
 ```yaml
 service: crafts_co_pocket_printer.print_server_template

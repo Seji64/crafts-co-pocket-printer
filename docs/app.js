@@ -108,7 +108,7 @@ async function openDetail(id) {
     $("detailMeta").textContent =
       `${state.current.width}×${state.current.height} mm · Papier: ${state.current.payload?.paper || "?"}`;
     $("detailPreview").src = state.current.preview_url || "";
-    $("labelMode").checked = state.current.payload?.paper === "gap";
+    $("labelMode").checked = false; // "gap" paper in the payload does not imply label mode on a continuous roll
     $("previewMode").checked = false;
     buildFieldForm();
     showDetail();
