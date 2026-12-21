@@ -22,5 +22,28 @@ function yamlLines(service, payload) {
   return lines.join("\n");
 }
 
-const DocLib = { isTemplateId, yamlValue, yamlLines };
+// Mirror of server_templates._format_time: yyyy.MM.dd / HH:mm / ss tokens,
+// delta fields shift the date (year/month handled manually, like Python).
+function formatTemplateTime(el, now = new Date()) {
+  const fmt = String(el.dateFormat || "yyyy.MM.dd")
+    .replaceAll("yyyy", "%Y").replaceAll("MM", "%m").replaceAll("dd", "%d")
+    .replaceAll("HH", "%H").replaceAll("mm", "%M").replaceAll("ss", "%S");
+  const when = new Date(now.getTime() +
+    (Number(el.dayDelta) || 0) * 86400000 +
+    (Number(el.hourDelta) || 0) * 3600000 +
+    (Number(el.minuteDelta) || 0) * 60000 +
+    (Number(el.secondDelta) || 0) * 1000);
+  if (el.yearDelta || el.monthDelta) {
+    const monthIndex = when.getMonth() + (Number(el.monthDelta) || 0);
+    when.setMonth(monthIndex);
+    when.setFullYear(when.getFullYear() + (Number(el.yearDelta) || 0));
+  }
+  const pad = (n) => String(n).padStart(2, "0");
+  const values = { "%Y": String(when.getFullYear()), "%m": pad(when.getMonth() + 1),
+    "%d": pad(when.getDate()), "%H": pad(when.getHours()), "%M": pad(when.getMinutes()),
+    "%S": pad(when.getSeconds()) };
+  return Object.entries(values).reduce((s, [k, v]) => s.replaceAll(k, v), fmt);
+}
+
+const DocLib = { isTemplateId, yamlValue, yamlLines, formatTemplateTime };
 if (typeof module !== "undefined") module.exports = DocLib;

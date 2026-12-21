@@ -30,7 +30,7 @@ button:disabled { opacity: .4; cursor: default; }
 .row { display: flex; flex-direction: column; gap: .5rem; margin-top: .8rem; }
 .row button { width: 100%; }
 .detail-grid { display: grid; grid-template-columns: 1fr; gap: 1rem; }
-#detailPreview { width: 100%; background: #fff; border-radius: 4px; }
+#detailPreview, #livePreview { width: 100%; background: #fff; border-radius: 4px; }
 .hint { opacity: .75; font-size: .9rem; }
 .status { font-weight: 600; }
 .pager { display: flex; gap: 1rem; align-items: center; justify-content: center; margin: 1rem 0; }

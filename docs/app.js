@@ -108,15 +108,20 @@ async function openDetail(id) {
     const data = await apiJson(`${API}/app/flutter/public/template/${encodeURIComponent(id)}`);
     if (!data.data) throw new Error("nicht gefunden");
     state.current = { kind: "template", ...data.data };
-    state.elements = state.current.payload?.elements || [];
+    // z-order, so field indices match the print renderer
+    state.elements = [...(state.current.payload?.elements || [])]
+      .sort((a, b) => (a.zIndex || 0) - (b.zIndex || 0));
     $("detailTitle").textContent = `Vorlage ${id}`;
     $("detailMeta").textContent =
       `${state.current.width}×${state.current.height} mm · Papier: ${state.current.payload?.paper || "?"}`;
     $("detailPreview").src = state.current.preview_url || "";
+    $("livePreview").hidden = true; // server preview until the live render succeeds
+    $("detailPreview").hidden = false;
     $("labelMode").checked = false; // "gap" paper in the payload does not imply label mode on a continuous roll
     $("previewMode").checked = false;
     buildFieldForm();
     showDetail();
+    updatePreview();
     return true;
   } catch (err) {
     $("status").textContent = `Keine Vorlage mit ID „${id}" gefunden.`;
@@ -127,6 +132,8 @@ async function openDetail(id) {
 function openMaterial(item) {
   state.current = { kind: "material", id: String(item.id), image: item.media?.cover || item.image };
   state.elements = [];
+  $("livePreview").hidden = true;
+  $("detailPreview").hidden = false;
   $("detailTitle").textContent = `Material ${item.id}`;
   $("detailMeta").textContent = "Sticker-Bild — wird als Bild gedruckt";
   $("detailPreview").src = state.current.image;
@@ -170,6 +177,30 @@ function collectFields() {
   });
   return fields;
 }
+
+// Re-render the preview from the current field values. Falls back to the
+// server preview image when rendering fails.
+let previewSeq = 0;
+async function updatePreview() {
+  if (state.current?.kind !== "template") return;
+  const seq = ++previewSeq;
+  try {
+    const canvas = $("livePreview");
+    await renderLivePreview(canvas, state.current, collectFields());
+    if (seq !== previewSeq) return;
+    canvas.hidden = false;
+    $("detailPreview").hidden = true;
+  } catch {
+    $("livePreview").hidden = true;
+    $("detailPreview").hidden = false;
+  }
+}
+
+let previewTimer;
+$("fieldForm").addEventListener("input", () => {
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(updatePreview, 200);
+});
 
 function haConfig() {
   try {
