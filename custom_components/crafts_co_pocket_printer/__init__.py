@@ -108,10 +108,10 @@ class DpL1sPrinter:
     async def async_print_image(
         self, img: Image.Image, *, density: int | None = None, copies: int = 1,
         label_mode: bool = False, feed: int = printer_lib.DEFAULT_FEED,
-    ) -> None:
+    ) -> dict[str, Any]:
         async with self.lock:
             async with self._session() as (client, _session):
-                await printer_lib.print_image_to_client(
+                return await printer_lib.print_image_to_client(
                     client, img, density=density, copies=copies,
                     label_mode=label_mode, feed=feed,
                 )
@@ -125,8 +125,8 @@ class DpL1sPrinter:
             img, density=density, copies=copies, label_mode=label_mode
         )
 
-    async def async_print_test(self, *, density: int | None = None) -> None:
-        await self.async_print_image(
+    async def async_print_test(self, *, density: int | None = None) -> dict[str, Any]:
+        return await self.async_print_image(
             printer_lib.create_test_image(), density=density
         )
 
@@ -216,13 +216,14 @@ async def _async_setup_services(hass: HomeAssistant) -> None:
     hass.services.async_register(
         DOMAIN,
         "print_test",
-        lambda call: _handle_print_test(hass, call),
+        _handle_print_test,
         schema=vol.Schema(
             {
                 vol.Optional(CONF_ADDRESS): _ADDRESS_SCHEMA,
                 vol.Optional("density"): DENSITY_SCHEMA,
             }
         ),
+        supports_response=SupportsResponse.OPTIONAL,
     )
     hass.services.async_register(
         DOMAIN,
@@ -243,8 +244,8 @@ async def _handle_print_text(hass: HomeAssistant, call: ServiceCall) -> None:
     )
 
 
-async def _handle_print_test(hass: HomeAssistant, call: ServiceCall) -> None:
-    await _printer_for_call(hass, call).async_print_test(
+async def _handle_print_test(call: ServiceCall) -> dict[str, Any]:
+    return await _printer_for_call(call.hass, call).async_print_test(
         density=call.data.get("density")
     )
 

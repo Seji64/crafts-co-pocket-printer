@@ -189,13 +189,15 @@ async def _command(client: Any, cmd: bytes, wait: float = 0.3) -> None:
     await asyncio.sleep(wait)
 
 
-async def _write_chunked(client: Any, data: bytes) -> None:
+async def _write_chunked(client: Any, data: bytes) -> int:
     """Write data in chunks no larger than the negotiated ATT MTU.
 
     Respect the reported ``max_write_without_response_size`` even when it
     is still the ATT minimum (20): oversized write-without-response
     packets are dropped by BlueZ/ESPHome proxies instead of being
     trimmed, which looks like a successful print that never happens.
+
+    Returns the chunk size used.
     """
     chunk_size = 244
     try:
@@ -225,6 +227,7 @@ async def _write_chunked(client: Any, data: bytes) -> None:
         sent += chunk_size
         await asyncio.sleep(0.05)
     _LOGGER.info("Write complete: %d bytes sent", sent)
+    return chunk_size
 
 
 def _decode_text(raw: bytes) -> str | None:
@@ -283,11 +286,13 @@ async def print_image_to_client(
     copies: int = 1,
     label_mode: bool = False,
     feed: int = DEFAULT_FEED,
-) -> None:
+) -> dict[str, Any]:
     """Print an image over an already-connected BleakClient.
 
     The caller owns connect/notify lifecycle; this only sends commands.
+    Returns transfer diagnostics (chunk size, bytes, notifications seen).
     """
+    started = asyncio.get_running_loop().time()
     bitmap_data, width_bytes, height_px = image_to_bitmap(img, width_px)
     gs_command = build_gs_v0(bitmap_data, width_bytes, height_px)
     _LOGGER.info(
@@ -305,7 +310,7 @@ async def print_image_to_client(
         _LOGGER.info("Print copy %d/%d: sending bitmap", copy + 1, copies)
         if label_mode and copy == 0:
             await _command(client, bytes([0x1F, 0x11, 0x51]))
-        await _write_chunked(client, gs_command)
+        chunk_size = await _write_chunked(client, gs_command)
         await asyncio.sleep(0.5)
         if label_mode:
             await _command(client, bytes([0x1D, 0x0C]))  # next label
@@ -314,3 +319,10 @@ async def print_image_to_client(
         else:
             await _command(client, bytes([0x1B, 0x4A, max(0, min(255, feed))]))
         await _command(client, bytes([0x10, 0xFF, 0xF1, 0x45]), wait=2.0)  # stop job
+    return {
+        "chunk_size": chunk_size,
+        "bitmap_bytes": len(bitmap_data),
+        "total_bytes": len(gs_command),
+        "copies": copies,
+        "elapsed_s": round(asyncio.get_running_loop().time() - started, 1),
+    }
