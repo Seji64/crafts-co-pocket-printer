@@ -2,7 +2,7 @@
 
 const API = "https://api.fichero.luckjingle.com/api/apis";
 const PER_PAGE = 24;
-const state = { page: 1, total: 0, category: "", search: "", current: null, elements: [] };
+const state = { page: 1, total: 0, category: "", search: "", mode: "templates", current: null, elements: [] };
 
 const $ = (id) => document.getElementById(id);
 
@@ -14,42 +14,75 @@ async function apiJson(url) {
   return data;
 }
 
+function fillCategorySelect(groups) {
+  const select = $("category");
+  select.innerHTML = '<option value="">Alle Kategorien</option>';
+  for (const group of groups) {
+    for (const child of group.children || []) {
+      const opt = document.createElement("option");
+      opt.value = String(child.id);
+      opt.textContent = `${group.name} / ${child.name}`;
+      select.appendChild(opt);
+    }
+  }
+}
+
 async function loadCategories() {
   try {
-    const data = await apiJson(`${API}/public/template_categories?labelKind=1`);
-    const select = $("category");
-    for (const cat of data.data?.categories || []) {
-      for (const child of cat.children || []) {
-        const opt = document.createElement("option");
-        opt.value = String(child.id);
-        opt.textContent = `${cat.name} / ${child.name}`;
-        select.appendChild(opt);
-      }
+    if (state.mode === "materials") {
+      const data = await apiJson(`${API}/public/material`);
+      fillCategorySelect(data.data || []);
+    } else {
+      const data = await apiJson(`${API}/public/template_categories?labelKind=0`);
+      fillCategorySelect(data.data?.categories || []);
     }
   } catch (err) {
     console.warn("Kategorien nicht geladen:", err);
   }
 }
 
+function makeCard(imageUrl, meta, onClick) {
+  const card = document.createElement("div");
+  card.className = "card";
+  const img = document.createElement("img");
+  img.loading = "lazy";
+  img.src = imageUrl;
+  img.alt = "";
+  card.appendChild(img);
+  const m = document.createElement("div");
+  m.className = "meta";
+  m.textContent = meta;
+  card.appendChild(m);
+  card.addEventListener("click", onClick);
+  return card;
+}
+
 async function loadList() {
   $("status").textContent = "Lade …";
-  const params = new URLSearchParams({
-    page: String(state.page), per_page: String(PER_PAGE), labelKind: "1",
-  });
-  if (state.category) params.set("template_id", state.category);
-  if (state.search) params.set("name", state.search);
   try {
-    const data = await apiJson(`${API}/app/flutter/public/template_list?${params}`);
-    state.total = data.total || 0;
-    const grid = $("grid");
-    grid.innerHTML = "";
-    for (const item of data.data || []) {
-      const card = document.createElement("div");
-      card.className = "card";
-      card.innerHTML = `<img loading="lazy" src="${item.preview_url}" alt="">
-        <div class="meta">${item.id} · ${item.width}×${item.height} mm</div>`;
-      card.addEventListener("click", () => openDetail(item.id));
-      grid.appendChild(card);
+    if (state.mode === "materials") {
+      const params = new URLSearchParams({ page: String(state.page), per_page: String(PER_PAGE) });
+      if (state.category) params.set("materialId", state.category);
+      const data = await apiJson(`${API}/public/v1/material_list?${params}`);
+      state.total = data.total || 0;
+      const grid = $("grid");
+      grid.innerHTML = "";
+      for (const item of data.data || []) {
+        grid.appendChild(makeCard(item.media?.cover || item.image, `${item.id}`, () => openMaterial(item)));
+      }
+    } else {
+      const params = new URLSearchParams({
+        page: String(state.page), per_page: String(PER_PAGE), labelKind: "0",
+      });
+      if (state.category) params.set("template_id", state.category);
+      if (state.search) params.set("name", state.search);
+      const data = await apiJson(`${API}/app/flutter/public/template_list?${params}`);
+      state.total = data.total || 0;
+      const grid = $("grid");
+      grid.innerHTML = "";
+      for (const item of data.data || []) {
+        grid.appendChild(makeCard(item.preview_url, `${item.id} · ${item.width}×${item.height} mm`, () => openDetail(item.id)));
+      }
     }
     $("pageInfo").textContent = `Seite ${state.page} · ${state.total} Treffer`;
     $("prevPage").disabled = state.page <= 1;
@@ -63,22 +96,38 @@ async function loadList() {
 async function openDetail(id) {
   try {
     const data = await apiJson(`${API}/app/flutter/public/template/${encodeURIComponent(id)}`);
-    state.current = data.data;
+    state.current = { kind: "template", ...data.data };
     state.elements = state.current.payload?.elements || [];
     $("detailTitle").textContent = `Vorlage ${id}`;
     $("detailMeta").textContent =
       `${state.current.width}×${state.current.height} mm · Papier: ${state.current.payload?.paper || "?"}`;
-    const preview = $("detailPreview");
-    preview.src = state.current.preview_url || "";
+    $("detailPreview").src = state.current.preview_url || "";
     $("labelMode").checked = state.current.payload?.paper === "gap";
     $("previewMode").checked = false;
     buildFieldForm();
-    $("detail").hidden = false;
-    $("gridWrap").hidden = true;
-    $("detail").scrollIntoView();
+    showDetail();
   } catch (err) {
     $("status").textContent = `Fehler: ${err.message}`;
   }
+}
+
+function openMaterial(item) {
+  state.current = { kind: "material", id: String(item.id), image: item.media?.cover || item.image };
+  state.elements = [];
+  $("detailTitle").textContent = `Material ${item.id}`;
+  $("detailMeta").textContent = "Sticker-Bild — wird als Bild gedruckt";
+  $("detailPreview").src = state.current.image;
+  $("labelMode").checked = false;
+  $("previewMode").checked = false;
+  $("fieldForm").innerHTML = '<p class="hint">Materialien sind fertige Bilder ohne Felder.</p>';
+  showDetail();
+}
+
+function showDetail() {
+  $("previewMode").disabled = state.current.kind !== "template";
+  $("detail").hidden = false;
+  $("gridWrap").hidden = true;
+  $("detail").scrollIntoView();
 }
 
 function buildFieldForm() {
@@ -114,20 +163,28 @@ function haConfig() {
   }
 }
 
-async function printTemplate() {
-  if (!state.current) return;
-  const payload = {
-    template: state.current.id,
-    fields: collectFields(),
-  };
+function buildPayload() {
   const density = $("density").value;
+  if (state.current.kind === "material") {
+    const payload = { url: state.current.image };
+    if (density) payload.density = Number(density);
+    if ($("labelMode").checked) payload.label = true;
+    return { service: "print_image", payload };
+  }
+  const payload = { template: state.current.id, fields: collectFields() };
   if (density) payload.density = Number(density);
   payload.copies = Number($("copies").value) || 1;
   if ($("labelMode").checked) payload.label = true;
   if ($("previewMode").checked) payload.preview = true;
+  return { service: "print_server_template", payload };
+}
+
+async function printCurrent() {
+  if (!state.current) return;
+  const { service, payload } = buildPayload();
   const cfg = haConfig();
   if (!cfg?.url || !cfg?.token) {
-    copyYaml(payload);
+    copyYaml(service, payload);
     $("printStatus").textContent = "Kein HA verbunden — YAML in Zwischenablage kopiert.";
     return;
   }
@@ -135,12 +192,9 @@ async function printTemplate() {
   if (address) payload.address = address;
   $("printStatus").textContent = "Drucke …";
   try {
-    const res = await fetch(`${cfg.url.replace(/\/$/, "")}/api/services/crafts_co_pocket_printer/print_server_template`, {
+    const res = await fetch(`${cfg.url.replace(/\/$/, "")}/api/services/crafts_co_pocket_printer/${service}`, {
       method: "POST",
-      headers: {
-        "Authorization": `Bearer ${cfg.token}`,
-        "Content-Type": "application/json",
-      },
+      headers: { "Authorization": `Bearer ${cfg.token}`, "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -156,8 +210,8 @@ function yamlValue(value) {
   return JSON.stringify(value);
 }
 
-function copyYaml(payload) {
-  const lines = ["service: crafts_co_pocket_printer.print_server_template", "data:"];
+function copyYaml(service, payload) {
+  const lines = [`service: crafts_co_pocket_printer.${service}`, "data:"];
   for (const [key, value] of Object.entries(payload)) {
     if (key === "fields" && Object.keys(value).length) {
       lines.push("  fields:");
@@ -169,6 +223,15 @@ function copyYaml(payload) {
   navigator.clipboard?.writeText(lines.join("\n"));
 }
 
+$("mode").addEventListener("change", (e) => {
+  state.mode = e.target.value;
+  state.category = "";
+  state.search = "";
+  state.page = 1;
+  $("search").value = "";
+  loadCategories();
+  loadList();
+});
 $("category").addEventListener("change", (e) => { state.category = e.target.value; state.page = 1; loadList(); });
 let searchTimer;
 $("search").addEventListener("input", (e) => {
@@ -178,9 +241,12 @@ $("search").addEventListener("input", (e) => {
 $("prevPage").addEventListener("click", () => { if (state.page > 1) { state.page--; loadList(); } });
 $("nextPage").addEventListener("click", () => { state.page++; loadList(); });
 $("back").addEventListener("click", () => { $("detail").hidden = true; $("gridWrap").hidden = false; });
-$("printBtn").addEventListener("click", printTemplate);
+$("printBtn").addEventListener("click", printCurrent);
 $("copyYaml").addEventListener("click", () => {
-  if (state.current) copyYaml({ template: state.current.id, fields: collectFields() });
+  if (state.current) {
+    const { service, payload } = buildPayload();
+    copyYaml(service, payload);
+  }
 });
 $("haSettings").addEventListener("click", () => {
   const cfg = haConfig();

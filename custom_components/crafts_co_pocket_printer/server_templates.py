@@ -50,7 +50,7 @@ async def _fetch_json(session: Any, url: str) -> dict[str, Any]:
     return payload
 
 
-async def fetch_categories(session: Any, label_kind: str = "1") -> list[dict[str, Any]]:
+async def fetch_categories(session: Any, label_kind: str = "0") -> list[dict[str, Any]]:
     payload = await _fetch_json(
         session,
         f"{API_BASE}/public/template_categories?{urlencode({'labelKind': label_kind})}",
@@ -65,7 +65,7 @@ async def fetch_template_list(
     per_page: int = 20,
     template_id: str | None = None,
     name: str | None = None,
-    label_kind: str = "1",
+    label_kind: str = "0",
 ) -> dict[str, Any]:
     params = {"page": page, "per_page": per_page, "labelKind": label_kind}
     if template_id:
@@ -89,6 +89,38 @@ async def fetch_template_list(
             }
         )
     return {"total": payload.get("total", len(templates)), "templates": templates}
+
+
+async def fetch_material_categories(session: Any) -> list[dict[str, Any]]:
+    """Sticker category tree from ``public/material`` (e.g. Other/Mood)."""
+    payload = await _fetch_json(session, f"{API_BASE}/public/material")
+    return payload.get("data", [])
+
+
+async def fetch_material_list(
+    session: Any,
+    *,
+    page: int = 1,
+    per_page: int = 24,
+    material_id: str | None = None,
+) -> dict[str, Any]:
+    """Sticker images for a material category (print via print_image)."""
+    params: dict[str, Any] = {"page": page, "per_page": per_page}
+    if material_id:
+        params["materialId"] = material_id
+    payload = await _fetch_json(
+        session, f"{API_BASE}/public/v1/material_list?{urlencode(params)}"
+    )
+    materials = []
+    for item in payload.get("data", []):
+        materials.append(
+            {
+                "id": item.get("id"),
+                "image": item.get("image"),
+                "cover": (item.get("media") or {}).get("cover"),
+            }
+        )
+    return {"total": payload.get("total", len(materials)), "materials": materials}
 
 
 async def fetch_template(session: Any, template_id: str) -> dict[str, Any]:

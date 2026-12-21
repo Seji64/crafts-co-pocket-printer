@@ -324,7 +324,23 @@ async def _async_setup_services(hass: HomeAssistant) -> None:
                 ),
                 vol.Optional("template_id"): str,
                 vol.Optional("name"): str,
-                vol.Optional("label_kind", default="1"): str,
+                vol.Optional("label_kind", default="0"): str,
+                vol.Optional("categories", default=False): bool,
+            }
+        ),
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        "list_materials",
+        _handle_list_materials,
+        schema=vol.Schema(
+            {
+                vol.Optional("page", default=1): vol.All(vol.Coerce(int), vol.Range(min=1)),
+                vol.Optional("per_page", default=24): vol.All(
+                    vol.Coerce(int), vol.Range(min=1, max=50)
+                ),
+                vol.Optional("material_id"): str,
                 vol.Optional("categories", default=False): bool,
             }
         ),
@@ -385,14 +401,30 @@ async def _handle_list_server_templates(call: ServiceCall) -> dict[str, Any]:
             per_page=call.data.get("per_page", 20),
             template_id=call.data.get("template_id"),
             name=call.data.get("name"),
-            label_kind=call.data.get("label_kind", "1"),
+            label_kind=call.data.get("label_kind", "0"),
         )
         if call.data.get("categories"):
             result["categories"] = await server_templates_lib.fetch_categories(
-                session, call.data.get("label_kind", "1")
+                session, call.data.get("label_kind", "0")
             )
     except Exception as exc:  # noqa: BLE001 - surface fetch failures as HA errors
         raise HomeAssistantError(f"Could not list server templates: {exc}") from exc
+    return result
+
+
+async def _handle_list_materials(call: ServiceCall) -> dict[str, Any]:
+    session = aiohttp_client.async_get_clientsession(call.hass)
+    try:
+        result = await server_templates_lib.fetch_material_list(
+            session,
+            page=call.data.get("page", 1),
+            per_page=call.data.get("per_page", 24),
+            material_id=call.data.get("material_id"),
+        )
+        if call.data.get("categories"):
+            result["categories"] = await server_templates_lib.fetch_material_categories(session)
+    except Exception as exc:  # noqa: BLE001 - surface fetch failures as HA errors
+        raise HomeAssistantError(f"Could not list materials: {exc}") from exc
     return result
 
 
