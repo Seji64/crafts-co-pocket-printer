@@ -25,6 +25,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import aiohttp_client
 
 from . import printer as printer_lib
+from . import server_templates as server_templates_lib
 from . import templates as templates_lib
 from .const import CONF_ADDRESS, CONF_NAME, DOMAIN, PLATFORMS
 
@@ -108,14 +109,47 @@ class DpL1sPrinter:
 
     async def async_print_template(
         self, name: str, fields: dict[str, Any] | None = None, *,
-        density: int | None = None, copies: int = 1,
+        density: int | None = None, copies: int = 1, label_mode: bool = False,
     ) -> dict[str, Any]:
         try:
             img = templates_lib.render_template(name, fields)
         except ValueError as exc:
             raise HomeAssistantError(str(exc)) from exc
         return await self.async_print_image(
-            img, density=density, copies=copies
+            img, density=density, copies=copies, label_mode=label_mode
+        )
+
+    async def async_print_server_template(
+        self, template_id: str, fields: dict[str, Any] | None = None, *,
+        density: int | None = None, copies: int = 1,
+        label_mode: bool | None = None, preview: bool = False,
+    ) -> dict[str, Any]:
+        session = aiohttp_client.async_get_clientsession(self.hass)
+        try:
+            template = await server_templates_lib.fetch_template(session, template_id)
+        except Exception as exc:  # noqa: BLE001 - surface fetch failures as HA errors
+            raise HomeAssistantError(f"Could not fetch server template {template_id}: {exc}") from exc
+        if preview:
+            img = await server_templates_lib.fetch_preview_image(
+                session, template.get("preview_url") or ""
+            )
+            img = printer_lib.prepare_image(img)
+        else:
+            async def _get_bytes(url: str) -> bytes:
+                async with session.get(url) as resp:
+                    resp.raise_for_status()
+                    return await resp.read()
+
+            try:
+                img = await server_templates_lib.render_server_template(
+                    template, fields, _get_bytes
+                )
+            except ValueError as exc:
+                raise HomeAssistantError(str(exc)) from exc
+        if label_mode is None:
+            label_mode = (template.get("payload") or {}).get("paper") == "gap"
+        return await self.async_print_image(
+            img, density=density, copies=copies, label_mode=label_mode
         )
 
     async def async_print_image(
@@ -251,6 +285,44 @@ async def _async_setup_services(hass: HomeAssistant) -> None:
                 vol.Optional("copies", default=1): vol.All(
                     vol.Coerce(int), vol.Range(min=1, max=10)
                 ),
+                vol.Optional("label", default=False): bool,
+            }
+        ),
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        "print_server_template",
+        _handle_print_server_template,
+        schema=vol.Schema(
+            {
+                vol.Optional(CONF_ADDRESS): _ADDRESS_SCHEMA,
+                vol.Required("template"): str,
+                vol.Optional("fields", default={}): dict,
+                vol.Optional("density"): DENSITY_SCHEMA,
+                vol.Optional("copies", default=1): vol.All(
+                    vol.Coerce(int), vol.Range(min=1, max=10)
+                ),
+                vol.Optional("label"): bool,
+                vol.Optional("preview", default=False): bool,
+            }
+        ),
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        "list_server_templates",
+        _handle_list_server_templates,
+        schema=vol.Schema(
+            {
+                vol.Optional("page", default=1): vol.All(vol.Coerce(int), vol.Range(min=1)),
+                vol.Optional("per_page", default=20): vol.All(
+                    vol.Coerce(int), vol.Range(min=1, max=50)
+                ),
+                vol.Optional("template_id"): str,
+                vol.Optional("name"): str,
+                vol.Optional("label_kind", default="1"): str,
+                vol.Optional("categories", default=False): bool,
             }
         ),
         supports_response=SupportsResponse.OPTIONAL,
@@ -286,7 +358,39 @@ async def _handle_print_template(call: ServiceCall) -> dict[str, Any]:
         call.data.get("fields", {}),
         density=call.data.get("density"),
         copies=call.data.get("copies", 1),
+        label_mode=bool(call.data.get("label", False)),
     )
+
+
+async def _handle_print_server_template(call: ServiceCall) -> dict[str, Any]:
+    return await _printer_for_call(call.hass, call).async_print_server_template(
+        call.data["template"],
+        call.data.get("fields", {}),
+        density=call.data.get("density"),
+        copies=call.data.get("copies", 1),
+        label_mode=call.data.get("label"),
+        preview=bool(call.data.get("preview", False)),
+    )
+
+
+async def _handle_list_server_templates(call: ServiceCall) -> dict[str, Any]:
+    session = aiohttp_client.async_get_clientsession(call.hass)
+    try:
+        result = await server_templates_lib.fetch_template_list(
+            session,
+            page=call.data.get("page", 1),
+            per_page=call.data.get("per_page", 20),
+            template_id=call.data.get("template_id"),
+            name=call.data.get("name"),
+            label_kind=call.data.get("label_kind", "1"),
+        )
+        if call.data.get("categories"):
+            result["categories"] = await server_templates_lib.fetch_categories(
+                session, call.data.get("label_kind", "1")
+            )
+    except Exception as exc:  # noqa: BLE001 - surface fetch failures as HA errors
+        raise HomeAssistantError(f"Could not list server templates: {exc}") from exc
+    return result
 
 
 async def _handle_get_info(call: ServiceCall) -> dict[str, Any]:
