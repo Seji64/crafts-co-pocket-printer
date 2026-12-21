@@ -14,6 +14,6 @@
     {"local_name": "Crafts*", "connectable": false},
     {"local_name": "DP-L1S*", "connectable": false}
   ],
-  "requirements": ["Pillow>=10.3.0"],
+  "requirements": ["Pillow>=10.3.0", "qrcode>=7.4", "python-barcode>=0.13"],
   "version": "0.1.0"
 }

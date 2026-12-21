@@ -24,11 +24,38 @@ Bluetooth address manually.
 - Services:
   - `crafts_co_pocket_printer.print_text` — `text`, optional `density` (0–2), `copies`, `label`, `font_size`
   - `crafts_co_pocket_printer.print_image` — `url` or base64 `image_data`, optional `density`, `copies`, `label`, `invert`
+  - `crafts_co_pocket_printer.print_template` — `template` + `fields` (built-in label templates, see below), optional `density`, `copies`
   - `crafts_co_pocket_printer.print_test` — optional `density`
   - `crafts_co_pocket_printer.get_info` — returns model/version/serial/battery/density/status
 
 All services accept an optional `address` when more than one printer is
 configured.
+
+## Templates
+
+`print_template` renders a built-in label like the ones in the Fichero /
+Luck Jingle app editor (text, QR code, barcode). The app's own catalog is
+served from the vendor backend, so these are local equivalents:
+
+| Template | Fields |
+|---|---|
+| `shopping_list` | `title` (default “Einkauf”), `items` (list or newline-separated string) |
+| `wifi` | `ssid`, `password`, `security` (`WPA`/`WEP`/`NOPASS`) — QR code in `WIFI:` format |
+| `url` | `url`, optional `title` — QR code + text |
+| `price_tag` | `name`, `price`, optional `unit`, optional `barcode` (Code 128) |
+| `name_tag` | `name`, optional `subtitle` |
+| `shipping` | `name`, optional `address` (multiline), optional `qr` |
+
+Example:
+
+```yaml
+service: crafts_co_pocket_printer.print_template
+data:
+  template: wifi
+  fields:
+    ssid: WLAN-Test
+    password: geheim123
+```
 
 ## Notes
 

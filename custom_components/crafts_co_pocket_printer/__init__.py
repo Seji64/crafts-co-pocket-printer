@@ -25,6 +25,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import aiohttp_client
 
 from . import printer as printer_lib
+from . import templates as templates_lib
 from .const import CONF_ADDRESS, CONF_NAME, DOMAIN, PLATFORMS
 
 _LOGGER = logging.getLogger(__name__)
@@ -104,6 +105,18 @@ class DpL1sPrinter:
                 self.info = await printer_lib.query_info(client, session)
         self.async_update_listeners()
         return self.info
+
+    async def async_print_template(
+        self, name: str, fields: dict[str, Any] | None = None, *,
+        density: int | None = None, copies: int = 1,
+    ) -> dict[str, Any]:
+        try:
+            img = templates_lib.render_template(name, fields)
+        except ValueError as exc:
+            raise HomeAssistantError(str(exc)) from exc
+        return await self.async_print_image(
+            img, density=density, copies=copies
+        )
 
     async def async_print_image(
         self, img: Image.Image, *, density: int | None = None, copies: int = 1,
@@ -227,6 +240,23 @@ async def _async_setup_services(hass: HomeAssistant) -> None:
     )
     hass.services.async_register(
         DOMAIN,
+        "print_template",
+        _handle_print_template,
+        schema=vol.Schema(
+            {
+                vol.Optional(CONF_ADDRESS): _ADDRESS_SCHEMA,
+                vol.Required("template"): str,
+                vol.Optional("fields", default={}): dict,
+                vol.Optional("density"): DENSITY_SCHEMA,
+                vol.Optional("copies", default=1): vol.All(
+                    vol.Coerce(int), vol.Range(min=1, max=10)
+                ),
+            }
+        ),
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+    hass.services.async_register(
+        DOMAIN,
         "get_info",
         _handle_get_info,
         schema=vol.Schema({vol.Optional(CONF_ADDRESS): _ADDRESS_SCHEMA}),
@@ -247,6 +277,15 @@ async def _handle_print_text(hass: HomeAssistant, call: ServiceCall) -> None:
 async def _handle_print_test(call: ServiceCall) -> dict[str, Any]:
     return await _printer_for_call(call.hass, call).async_print_test(
         density=call.data.get("density")
+    )
+
+
+async def _handle_print_template(call: ServiceCall) -> dict[str, Any]:
+    return await _printer_for_call(call.hass, call).async_print_template(
+        call.data["template"],
+        call.data.get("fields", {}),
+        density=call.data.get("density"),
+        copies=call.data.get("copies", 1),
     )
 
 
