@@ -46,6 +46,9 @@ class DpL1sAutoShutdownNumber(NumberEntity):
     async def async_added_to_hass(self) -> None:
         self._unregister = self.async_register
 
+    async def async_will_remove_from_hass(self) -> None:
+        self._unregister()
+
     @property
     def native_value(self) -> int | None:
         return self._printer.info.get("shutdown")

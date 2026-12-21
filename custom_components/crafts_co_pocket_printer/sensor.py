@@ -55,6 +55,9 @@ class _BaseSensor(SensorEntity):
         except Exception:  # noqa: BLE001 - printer may be powered off
             pass
 
+    async def async_will_remove_from_hass(self) -> None:
+        self._unregister()
+
 
 class DpL1sBatterySensor(_BaseSensor):
     _attr_translation_key = "battery"

@@ -34,8 +34,8 @@ function wrapLines(ctx, text, maxW) {
   return lines;
 }
 
-function drawText(ctx, el, content, sx, sy, sw, sh) {
-  const size = Math.max(8, Math.round(Number(el.fontSize || 32) * PREVIEW_SCALE));
+function drawText(ctx, el, content, sx, sy, sw, sh, scale) {
+  const size = Math.max(8, Math.round(Number(el.fontSize || 32) * scale));
   ctx.font = `${el.isBold ? "bold " : ""}${size}px system-ui, sans-serif`;
   ctx.fillStyle = "#000";
   ctx.textBaseline = "alphabetic";
@@ -63,7 +63,7 @@ function drawText(ctx, el, content, sx, sy, sw, sh) {
       const m = pctx.measureText(line);
       const px = align === 0 ? 4 : align === 2 ? 4 + sw - m.width : 4 + (sw - m.width) / 2;
       pctx.fillText(line, px, py + m.actualBoundingBoxAscent);
-      py += lineHeight(m) + Math.max(2, 4 * PREVIEW_SCALE);
+      py += lineHeight(m) + Math.max(2, 4 * scale);
     }
     ctx.save();
     ctx.translate(sx + sw / 2, sy + sh / 2);
@@ -73,11 +73,11 @@ function drawText(ctx, el, content, sx, sy, sw, sh) {
     return;
   }
   let y = sy;
-  for (const line of lines) y += drawLine(line, sx, y) + Math.max(2, 4 * PREVIEW_SCALE);
+  for (const line of lines) y += drawLine(line, sx, y) + Math.max(2, 4 * scale);
 }
 
-function drawShape(ctx, el, sx, sy, sw, sh) {
-  const width = Math.max(1, Math.round(Number(el.strokeWidth ?? 2) * PREVIEW_SCALE));
+function drawShape(ctx, el, sx, sy, sw, sh, scale) {
+  const width = Math.max(1, Math.round(Number(el.strokeWidth ?? 2) * scale));
   ctx.lineWidth = width;
   ctx.strokeStyle = "#000";
   ctx.fillStyle = "#000";
@@ -93,7 +93,7 @@ function drawShape(ctx, el, sx, sy, sw, sh) {
     ctx.lineTo(sx + sw, sy + sh / 2);
     ctx.stroke();
   } else {
-    const radius = Number(el.cornerRadius || 0) * PREVIEW_SCALE;
+    const radius = Number(el.cornerRadius || 0) * scale;
     ctx.beginPath();
     if (radius > 0 && typeof ctx.roundRect === "function") ctx.roundRect(sx, sy, sw, sh, radius);
     else ctx.rect(sx, sy, sw, sh);
@@ -102,12 +102,12 @@ function drawShape(ctx, el, sx, sy, sw, sh) {
   }
 }
 
-function drawTable(ctx, el, sx, sy, sw, sh) {
+function drawTable(ctx, el, sx, sy, sw, sh, scale) {
   const cols = Math.max(1, Number(el.tableCols || 1));
   const rows = Math.max(1, Number(el.tableRows || 1));
   const cw = sw / cols;
   const ch = sh / rows;
-  ctx.lineWidth = Math.max(1, Math.round(Number(el.tableBorderWidth ?? 2) * PREVIEW_SCALE));
+  ctx.lineWidth = Math.max(1, Math.round(Number(el.tableBorderWidth ?? 2) * scale));
   ctx.strokeStyle = "#000";
   for (let r = 0; r <= rows; r++) {
     ctx.beginPath(); ctx.moveTo(sx, sy + r * ch); ctx.lineTo(sx + sw, sy + r * ch); ctx.stroke();
@@ -116,7 +116,7 @@ function drawTable(ctx, el, sx, sy, sw, sh) {
     ctx.beginPath(); ctx.moveTo(sx + c * cw, sy); ctx.lineTo(sx + c * cw, sy + sh); ctx.stroke();
   }
   ctx.fillStyle = "#000";
-  ctx.font = `${Math.max(8, Math.round(Number(el.fontSize || 24) * PREVIEW_SCALE))}px system-ui, sans-serif`;
+  ctx.font = `${Math.max(8, Math.round(Number(el.fontSize || 24) * scale))}px system-ui, sans-serif`;
   const contents = el.tableCellContents || [];
   for (let r = 0; r < Math.min(rows, contents.length); r++) {
     for (let c = 0; c < Math.min(cols, (contents[r] || []).length); c++) {
@@ -150,8 +150,10 @@ async function renderLivePreview(canvas, template, fields) {
   const minY = Math.min(...elements.map((e) => Number(e.y || 0)));
   const maxX = Math.max(...elements.map((e) => Number(e.x || 0) + Number(e.width || 0)));
   const maxY = Math.max(...elements.map((e) => Number(e.y || 0) + Number(e.height || 0)));
-  canvas.width = Math.max(1, Math.ceil((maxX - minX) * PREVIEW_SCALE) + 8);
-  canvas.height = Math.max(1, Math.ceil((maxY - minY) * PREVIEW_SCALE) + 8);
+  // Like prepare_image(): never wider than the 384 px print width.
+  const scale = Math.min(PREVIEW_SCALE, 384 / Math.max(1, maxX - minX));
+  canvas.width = Math.max(1, Math.ceil((maxX - minX) * scale) + 8);
+  canvas.height = Math.max(1, Math.ceil((maxY - minY) * scale) + 8);
   const ctx = canvas.getContext("2d");
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -160,18 +162,18 @@ async function renderLivePreview(canvas, template, fields) {
       ? String(fields[String(index)] ?? fields[el.id]) : null;
   for (let index = 0; index < elements.length; index++) {
     const el = elements[index];
-    const sx = (Number(el.x || 0) - minX) * PREVIEW_SCALE;
-    const sy = (Number(el.y || 0) - minY) * PREVIEW_SCALE;
-    const sw = Math.max(1, Number(el.width || 0) * PREVIEW_SCALE);
-    const sh = Math.max(1, Number(el.height || 0) * PREVIEW_SCALE);
+    const sx = (Number(el.x || 0) - minX) * scale;
+    const sy = (Number(el.y || 0) - minY) * scale;
+    const sw = Math.max(1, Number(el.width || 0) * scale);
+    const sh = Math.max(1, Number(el.height || 0) * scale);
     const ov = override(el, index);
     switch (el.type) {
       case "text":
-        drawText(ctx, el, ov ?? String(el.content || ""), sx, sy, sw, sh);
+        drawText(ctx, el, ov ?? String(el.content || ""), sx, sy, sw, sh, scale);
         break;
       case "time": {
         const content = String(el.content || "");
-        drawText(ctx, el, ov ?? (content || DocLib.formatTemplateTime(el)), sx, sy, sw, sh);
+        drawText(ctx, el, ov ?? (content || DocLib.formatTemplateTime(el)), sx, sy, sw, sh, scale);
         break;
       }
       case "image": {
@@ -186,10 +188,10 @@ async function renderLivePreview(canvas, template, fields) {
         } catch { /* broken template image: skip, like the Python renderer */ }
         break;
       }
-      case "shape": drawShape(ctx, el, sx, sy, sw, sh); break;
+      case "shape": drawShape(ctx, el, sx, sy, sw, sh, scale); break;
       case "qrcode": if (ov ?? el.content) drawPlaceholder(ctx, sx, sy, sw, sh, "QR"); break;
       case "barcode": if (ov ?? el.content) drawPlaceholder(ctx, sx, sy, sw, sh, "Barcode"); break;
-      case "table": drawTable(ctx, el, sx, sy, sw, sh); break;
+      case "table": drawTable(ctx, el, sx, sy, sw, sh, scale); break;
     }
   }
   return true;

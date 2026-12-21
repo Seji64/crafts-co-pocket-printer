@@ -167,6 +167,21 @@ def test_info_density_first_byte():
     asyncio.run(_info_density())
 
 
+async def _set_auto_shutdown_bytes():
+    client = FakeClient()
+    await printer.set_auto_shutdown(client, 30)
+    assert [data for _uuid, data in client.writes] == [bytes([0x10, 0xFF, 0x12, 0x00, 0x1E])]
+    await printer.set_auto_shutdown(client, 0)
+    assert client.writes[-1][1] == bytes([0x10, 0xFF, 0x12, 0x00, 0x00])
+    # Clamped to the protocol's 16-bit range.
+    await printer.set_auto_shutdown(client, 70000)
+    assert client.writes[-1][1] == bytes([0x10, 0xFF, 0x12, 0xFF, 0xFF])
+
+
+def test_set_auto_shutdown_command():
+    asyncio.run(_set_auto_shutdown_bytes())
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_"):

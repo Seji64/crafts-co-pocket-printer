@@ -119,9 +119,14 @@ class DpL1sPrinter:
         async with self.lock:
             async with self._session() as (client, _session):
                 await printer_lib.set_auto_shutdown(client, minutes)
-        self.info["shutdown"] = max(0, min(65535, int(minutes)))
-        self.async_update_listeners()
-        return self.info["shutdown"]
+        # Verify with a fresh read instead of trusting the write; fall
+        # back to the requested value if the printer is gone by then.
+        try:
+            await self.async_refresh_info()
+        except Exception:  # noqa: BLE001 - best effort verification
+            self.info["shutdown"] = int(minutes)
+            self.async_update_listeners()
+        return self.info.get("shutdown", int(minutes))
 
     async def async_print_template(
         self, name: str, fields: dict[str, Any] | None = None, *,

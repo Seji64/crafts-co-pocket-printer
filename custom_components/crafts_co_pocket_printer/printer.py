@@ -275,7 +275,7 @@ async def query_info(client: Any, session: PrinterSession) -> dict[str, Any]:
             info[label] = parse_status(raw)
         elif label == "shutdown":
             # 1-2 bytes, big-endian minutes (0 = never shut down).
-            info[label] = (raw[0] << 8 | raw[1]) if len(raw) >= 2 else raw[0]
+            info[label] = (raw[0] << 8 | raw[1]) if len(raw) >= 2 else (raw[0] if raw else None)
         else:
             info[label] = _decode_text(raw) or raw.hex()
     return info
