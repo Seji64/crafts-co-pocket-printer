@@ -196,9 +196,8 @@ def _printer_for_call(hass: HomeAssistant, call: ServiceCall) -> DpL1sPrinter:
 
 
 async def _async_setup_services(hass: HomeAssistant) -> None:
-    if hass.data[DOMAIN].get("_services_registered"):
+    if hass.services.has_service(DOMAIN, "print_test"):
         return
-    hass.data[DOMAIN]["_services_registered"] = True
     hass.services.async_register(
         DOMAIN,
         "print_text",
@@ -319,4 +318,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unload_ok:
         hass.data[DOMAIN].pop(entry.entry_id, None)
+        # Allow services to be re-registered on the next setup (e.g. after
+        # a Marketplace update reloads the integration without a restart).
+        hass.data[DOMAIN].pop("_services_registered", None)
     return unload_ok
