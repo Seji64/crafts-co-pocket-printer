@@ -10,9 +10,10 @@
   "issue_tracker": "https://github.com/Seji64/crafts-co-pocket-printer/issues",
   "bluetooth": [
     {"local_name": "C&Co*", "connectable": false},
-    {"local_name": "*_BLE", "connectable": false},
-    {"local_name": "*3128*", "connectable": false},
-    {"local_name": "*L1S*", "connectable": false}
+    {"local_name": "CRAFTS*", "connectable": false},
+    {"local_name": "Crafts*", "connectable": false},
+    {"local_name": "DP-L1S*", "connectable": false},
+    {"local_name": "LJ*", "connectable": false}
   ],
   "requirements": ["Pillow>=10.3.0"],
   "version": "0.1.0"
