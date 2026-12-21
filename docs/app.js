@@ -81,7 +81,6 @@ async function loadList() {
         params.set("height", h);
       }
       if (state.category) params.set("template_id", state.category);
-      if (state.search) params.set("name", state.search);
       const data = await apiJson(`${API}/app/flutter/public/template_list?${params}`);
       state.total = data.total || 0;
       const grid = $("grid");
@@ -236,15 +235,50 @@ $("mode").addEventListener("change", (e) => {
   state.page = 1;
   $("search").value = "";
   $("size").hidden = state.mode !== "labels";
+  $("search").hidden = state.mode === "materials";
   loadCategories();
   loadList();
 });
 $("size").addEventListener("change", (e) => { state.size = e.target.value; state.page = 1; loadList(); });
 $("category").addEventListener("change", (e) => { state.category = e.target.value; state.page = 1; loadList(); });
+// Server "names" are just timestamps (2026.08.10 …), so free-text search
+// is meaningless. The only stable handle is the template id (A90737, B1132).
+async function lookupById(id) {
+  id = id.trim();
+  if (!/^[A-Za-z]?\d{3,}$/.test(id)) {
+    $("status").textContent = "Bitte eine Vorlagen-ID eingeben, z. B. A90737 oder B1132.";
+    return;
+  }
+  $("status").textContent = `Suche ${id} …`;
+  try {
+    const data = await apiJson(`${API}/app/flutter/public/template/${encodeURIComponent(id)}`);
+    if (!data.data) throw new Error("nicht gefunden");
+    $("status").textContent = "";
+    state.current = { kind: "template", ...data.data };
+    state.elements = state.current.payload?.elements || [];
+    $("detailTitle").textContent = `Vorlage ${id}`;
+    $("detailMeta").textContent =
+      `${state.current.width}×${state.current.height} mm · Papier: ${state.current.payload?.paper || "?"}`;
+    $("detailPreview").src = state.current.preview_url || "";
+    $("labelMode").checked = false;
+    $("previewMode").checked = false;
+    buildFieldForm();
+    showDetail();
+  } catch (err) {
+    $("status").textContent = `Keine Vorlage mit ID „${id}" gefunden.`;
+  }
+}
+
 let searchTimer;
 $("search").addEventListener("input", (e) => {
   clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => { state.search = e.target.value.trim(); state.page = 1; loadList(); }, 400);
+  const value = e.target.value;
+  if (/^[A-Za-z]?\d{3,}$/.test(value.trim())) {
+    searchTimer = setTimeout(() => lookupById(value), 600);
+  }
+});
+$("search").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { clearTimeout(searchTimer); lookupById(e.target.value); }
 });
 $("prevPage").addEventListener("click", () => { if (state.page > 1) { state.page--; loadList(); } });
 $("nextPage").addEventListener("click", () => { state.page++; loadList(); });
