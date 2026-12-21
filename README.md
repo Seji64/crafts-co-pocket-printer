@@ -17,10 +17,29 @@ Then add the integration in Home Assistant. Keep the printer switched on
 near a Bluetooth proxy; it is discovered automatically, or enter its
 Bluetooth address manually.
 
+## Template gallery
+
+Browse the full Fichero catalog in the browser — no Home Assistant
+dashboard or automation needed:
+
+**https://seji64.github.io/crafts-co-pocket-printer/**
+
+- **Templates** — the vendor catalog (categories, ~1,700 entries), with a
+  live preview that updates as you edit the text fields
+- **Materials** — sticker artwork, by group
+- **Labels** — label templates filtered by paper size (e.g. 50×15 mm)
+
+Every entry shows its **server ID** (e.g. `A90737`, `B1132`) — that ID is
+what `print_server_template` takes. From the gallery you can print
+directly through your Home Assistant instance (enter its URL and a
+long-lived access token once), or copy a ready-to-paste YAML action.
+
 ## Usage
 
 - Buttons: **Print test pattern**, **Refresh info**
-- Sensors: **Battery**, **Model**
+- Sensors: **Battery**, **Model**, **Firmware version**, **Serial number**
+- Number: **Auto shutdown** (minutes, 0 = never) — reads and writes the
+  printer's idle power-off timeout
 - Services:
   - `crafts_co_pocket_printer.print_text` — `text`, optional `density` (0–2), `copies`, `label`, `font_size`
   - `crafts_co_pocket_printer.print_image` — `url` or base64 `image_data`, optional `density`, `copies`, `label`, `invert`
@@ -29,7 +48,7 @@ Bluetooth address manually.
   - `crafts_co_pocket_printer.list_server_templates` — fetch the live catalog from the Fichero server (`page`, `per_page`, `template_id`, `name`, `label_kind`, `width`, `height` for Etikettendruck sizes, `categories`); returns `total`, `templates` and optionally `categories`
   - `crafts_co_pocket_printer.list_materials` — sticker catalog (`material_id`, `categories`); print via `print_image` with the cover URL
   - `crafts_co_pocket_printer.print_test` — optional `density`
-  - `crafts_co_pocket_printer.get_info` — returns model/version/serial/battery/density/status
+  - `crafts_co_pocket_printer.get_info` — returns model/version/serial/battery/density/shutdown/status
 
 All services accept an optional `address` when more than one printer is
 configured.
@@ -48,6 +67,10 @@ live from `api.fichero.luckjingle.com` (the same public API the Fichero
 app uses) instead of copying it: categories, template summaries and the
 full editor document (`payload.elements`) are retrieved on demand and
 rendered locally (text, image, shape, QR code, barcode, time, table).
+Finding IDs by hand is fiddly — use the
+[template gallery](https://seji64.github.io/crafts-co-pocket-printer/),
+which lists every template with its ID and a live preview.
+
 `fields` replaces element content by index (`"0"`, `"1"`, ...) or by
 element id. Templates are mostly vendor-authored with Chinese text;
 without a CJK font on the HA host those glyphs render as boxes —
