@@ -311,14 +311,25 @@ async def render_server_template(
                 return str(fields[el["id"]])
         return None
 
-    height = int(
-        max((float(e.get("y", 0)) + float(e.get("height", 0))) for e in elements) * _SCALE
-    ) + 8
-    img = Image.new("L", (DEFAULT_WIDTH, max(1, height)), 255)
+    # The editor canvas (600 units wide) is only a viewport: elements can
+    # extend beyond it (or start at negative coordinates). Render the
+    # bounding box of all elements, then prepare_image() scales to 384 px.
+    min_x = min(float(e.get("x", 0)) for e in elements)
+    min_y = min(float(e.get("y", 0)) for e in elements)
+    max_x = max(float(e.get("x", 0)) + float(e.get("width", 0)) for e in elements)
+    max_y = max(float(e.get("y", 0)) + float(e.get("height", 0)) for e in elements)
+    img = Image.new(
+        "L",
+        (
+            max(1, int((max_x - min_x) * _SCALE) + 8),
+            max(1, int((max_y - min_y) * _SCALE) + 8),
+        ),
+        255,
+    )
     draw = ImageDraw.Draw(img)
     for index, el in enumerate(elements):
-        sx = float(el.get("x", 0)) * _SCALE
-        sy = float(el.get("y", 0)) * _SCALE
+        sx = (float(el.get("x", 0)) - min_x) * _SCALE
+        sy = (float(el.get("y", 0)) - min_y) * _SCALE
         sw = max(1.0, float(el.get("width", 0)) * _SCALE)
         sh = max(1.0, float(el.get("height", 0)) * _SCALE)
         kind = el.get("type")

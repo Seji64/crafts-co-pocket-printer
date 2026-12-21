@@ -40,7 +40,12 @@
     },
     "sensor": {
       "battery": {"name": "Battery"},
-      "model": {"name": "Model"}
+      "model": {"name": "Model"},
+      "firmware": {"name": "Firmware"},
+      "serial": {"name": "Serial number"}
+    },
+    "number": {
+      "auto_shutdown": {"name": "Auto shutdown timeout"}
     }
   }
 }

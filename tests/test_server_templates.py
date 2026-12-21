@@ -127,6 +127,24 @@ def test_image_composited_on_white():
     assert sum(1 for px in img.getdata() if px < 128) > 10
 
 
+def test_overflow_elements_not_clipped():
+    # Elements can extend beyond the 600-unit editor canvas (viewport only).
+    # The render must fit the bounding box, then scale to 384 px wide.
+    els = [
+        _text_el(content="LEFT", x=-50, y=10, w=200, h=60),
+        _text_el(content="RIGHT", x=500, y=10, w=200, h=60),
+    ]
+    img = asyncio.run(
+        server_templates.render_server_template(_template(els), {}, _no_fetch)
+    )
+    assert img.width == 384
+    # Both texts must be present: dark pixels near both edges.
+    px = img.load()
+    left_dark = any(px[x, y] < 128 for x in range(0, 40) for y in range(img.height))
+    right_dark = any(px[x, y] < 128 for x in range(img.width - 40, img.width) for y in range(img.height))
+    assert left_dark and right_dark
+
+
 def test_empty_elements_raises():
     try:
         asyncio.run(

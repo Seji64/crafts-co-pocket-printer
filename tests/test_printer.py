@@ -110,6 +110,7 @@ async def _info_flow():
                 bytes([0x10, 0xFF, 0x20, 0xF0]): b"DP-L1S\x00",
                 bytes([0x10, 0xFF, 0x50, 0xF1]): b"\x00\x63",  # battery 99
                 bytes([0x10, 0xFF, 0x40]): b"\x00",
+                bytes([0x10, 0xFF, 0x13]): b"\x00\x1e",  # shutdown 30 min
             }
             if bytes(data) in canned:
                 self._handler(None, bytearray(canned[bytes(data)]))
@@ -120,6 +121,7 @@ async def _info_flow():
     assert info["model"] == "DP-L1S"
     assert info["battery"] == 99
     assert info["status"] == []
+    assert info["shutdown"] == 30
     assert info["version"] is None
 
 

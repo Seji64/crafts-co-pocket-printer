@@ -37,6 +37,7 @@ INFO_QUERIES: tuple[tuple[str, bytes], ...] = (
     ("battery", bytes([0x10, 0xFF, 0x50, 0xF1])),
     ("density", bytes([0x10, 0xFF, 0x11])),
     ("status", bytes([0x10, 0xFF, 0x40])),
+    ("shutdown", bytes([0x10, 0xFF, 0x13])),
 )
 
 STATUS_FLAGS = (
@@ -272,9 +273,18 @@ async def query_info(client: Any, session: PrinterSession) -> dict[str, Any]:
             continue
         if label == "status":
             info[label] = parse_status(raw)
-            continue
-        info[label] = _decode_text(raw) or raw.hex()
+        elif label == "shutdown":
+            # 1-2 bytes, big-endian minutes (0 = never shut down).
+            info[label] = (raw[0] << 8 | raw[1]) if len(raw) >= 2 else raw[0]
+        else:
+            info[label] = _decode_text(raw) or raw.hex()
     return info
+
+
+async def set_auto_shutdown(client: Any, minutes: int) -> None:
+    """Set the printer's auto-shutdown timeout in minutes (0 = never)."""
+    minutes = max(0, min(65535, int(minutes)))
+    await _command(client, bytes([0x10, 0xFF, 0x12, minutes >> 8, minutes & 0xFF]), wait=0.5)
 
 
 async def print_image_to_client(

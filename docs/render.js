@@ -2,8 +2,7 @@
 // Live preview renderer: mirrors server_templates.py (600 units -> 384 px,
 // elements in z-order, fields override content by index or element id).
 // QR/barcode have no JS encoder here — they render as labelled boxes.
-const PREVIEW_WIDTH = 384;
-const PREVIEW_SCALE = PREVIEW_WIDTH / 600;
+const PREVIEW_SCALE = 384 / 600;
 const imageCache = new Map();
 
 async function loadPreviewImage(url) {
@@ -145,10 +144,14 @@ async function renderLivePreview(canvas, template, fields) {
   const elements = [...((template.payload || {}).elements || [])]
     .sort((a, b) => (a.zIndex || 0) - (b.zIndex || 0));
   if (!elements.length) throw new Error("Vorlage ohne Elemente");
-  const height = Math.max(1, Math.ceil(
-    Math.max(...elements.map((e) => Number(e.y || 0) + Number(e.height || 0))) * PREVIEW_SCALE) + 8);
-  canvas.width = PREVIEW_WIDTH;
-  canvas.height = height;
+  // Editor canvas (600 units) is only a viewport: fit the bounding box
+  // of all elements, so nothing is clipped at x=0 / width 384.
+  const minX = Math.min(...elements.map((e) => Number(e.x || 0)));
+  const minY = Math.min(...elements.map((e) => Number(e.y || 0)));
+  const maxX = Math.max(...elements.map((e) => Number(e.x || 0) + Number(e.width || 0)));
+  const maxY = Math.max(...elements.map((e) => Number(e.y || 0) + Number(e.height || 0)));
+  canvas.width = Math.max(1, Math.ceil((maxX - minX) * PREVIEW_SCALE) + 8);
+  canvas.height = Math.max(1, Math.ceil((maxY - minY) * PREVIEW_SCALE) + 8);
   const ctx = canvas.getContext("2d");
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -157,8 +160,8 @@ async function renderLivePreview(canvas, template, fields) {
       ? String(fields[String(index)] ?? fields[el.id]) : null;
   for (let index = 0; index < elements.length; index++) {
     const el = elements[index];
-    const sx = Number(el.x || 0) * PREVIEW_SCALE;
-    const sy = Number(el.y || 0) * PREVIEW_SCALE;
+    const sx = (Number(el.x || 0) - minX) * PREVIEW_SCALE;
+    const sy = (Number(el.y || 0) - minY) * PREVIEW_SCALE;
     const sw = Math.max(1, Number(el.width || 0) * PREVIEW_SCALE);
     const sh = Math.max(1, Number(el.height || 0) * PREVIEW_SCALE);
     const ov = override(el, index);

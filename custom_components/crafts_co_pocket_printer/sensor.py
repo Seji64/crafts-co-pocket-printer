@@ -18,6 +18,8 @@ async def async_setup_entry(
         [
             DpL1sBatterySensor(printer_obj, entry.data[CONF_NAME], refresh_on_add=True),
             DpL1sModelSensor(printer_obj, entry.data[CONF_NAME]),
+            DpL1sFirmwareSensor(printer_obj, entry.data[CONF_NAME]),
+            DpL1sSerialSensor(printer_obj, entry.data[CONF_NAME]),
         ]
     )
 
@@ -78,3 +80,27 @@ class DpL1sModelSensor(_BaseSensor):
     @property
     def available(self) -> bool:
         return self._printer.info.get("model") is not None
+
+
+class DpL1sFirmwareSensor(_BaseSensor):
+    _attr_translation_key = "firmware"
+
+    @property
+    def native_value(self) -> str | None:
+        return self._printer.info.get("version")
+
+    @property
+    def available(self) -> bool:
+        return self._printer.info.get("version") is not None
+
+
+class DpL1sSerialSensor(_BaseSensor):
+    _attr_translation_key = "serial"
+
+    @property
+    def native_value(self) -> str | None:
+        return self._printer.info.get("serial")
+
+    @property
+    def available(self) -> bool:
+        return self._printer.info.get("serial") is not None

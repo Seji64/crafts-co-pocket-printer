@@ -7,4 +7,4 @@ CONF_ADDRESS = "address"
 CONF_NAME = "name"
 
 DEFAULT_NAME = "DP-L1S Pocket Printer"
-PLATFORMS = ["button", "sensor"]
+PLATFORMS = ["button", "number", "sensor"]

@@ -115,6 +115,14 @@ class DpL1sPrinter:
         self.async_update_listeners()
         return self.info
 
+    async def async_set_auto_shutdown(self, minutes: int) -> int:
+        async with self.lock:
+            async with self._session() as (client, _session):
+                await printer_lib.set_auto_shutdown(client, minutes)
+        self.info["shutdown"] = max(0, min(65535, int(minutes)))
+        self.async_update_listeners()
+        return self.info["shutdown"]
+
     async def async_print_template(
         self, name: str, fields: dict[str, Any] | None = None, *,
         density: int | None = None, copies: int = 1, label_mode: bool = False,
