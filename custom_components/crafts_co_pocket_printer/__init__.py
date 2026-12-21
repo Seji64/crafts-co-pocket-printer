@@ -20,10 +20,9 @@ from PIL import Image
 
 from homeassistant.components import bluetooth
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant, ServiceCall, callback
+from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import aiohttp_client
-from homeassistant.helpers.service import ServiceSupportsResponse
 
 from . import printer as printer_lib
 from .const import CONF_ADDRESS, CONF_NAME, DOMAIN, PLATFORMS
@@ -221,7 +220,7 @@ async def _async_setup_services(hass: HomeAssistant) -> None:
         "get_info",
         _handle_get_info,
         schema=vol.Schema({vol.Optional(CONF_ADDRESS): _ADDRESS_SCHEMA}),
-        supports_response=ServiceSupportsResponse.OPTIONAL,
+        supports_response=SupportsResponse.OPTIONAL,
     )
 
 
