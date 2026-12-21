@@ -2,7 +2,7 @@
 
 const API = "https://api.fichero.luckjingle.com/api/apis";
 const PER_PAGE = 24;
-const state = { page: 1, total: 0, category: "", search: "", mode: "templates", size: "50x15", current: null, elements: [] };
+const state = { page: 1, total: 0, category: "", mode: "templates", size: "50x15", current: null, elements: [] };
 
 const $ = (id) => document.getElementById(id);
 
@@ -48,7 +48,7 @@ function makeCard(imageUrl, meta, onClick) {
   img.loading = "lazy";
   img.referrerPolicy = "no-referrer"; // CDN blocks foreign referers (403)
   img.src = imageUrl;
-  img.alt = "";
+  img.alt = meta;
   card.appendChild(img);
   const m = document.createElement("div");
   m.className = "meta";
@@ -58,13 +58,17 @@ function makeCard(imageUrl, meta, onClick) {
   return card;
 }
 
+let listSeq = 0;
+
 async function loadList() {
+  const seq = ++listSeq; // stale responses must not overwrite a newer list
   $("status").textContent = "Lade …";
   try {
     if (state.mode === "materials") {
       const params = new URLSearchParams({ page: String(state.page), per_page: String(PER_PAGE) });
       if (state.category) params.set("materialId", state.category);
       const data = await apiJson(`${API}/public/v1/material_list?${params}`);
+      if (seq !== listSeq) return;
       state.total = data.total || 0;
       const grid = $("grid");
       grid.innerHTML = "";
@@ -82,6 +86,7 @@ async function loadList() {
       }
       if (state.category) params.set("template_id", state.category);
       const data = await apiJson(`${API}/app/flutter/public/template_list?${params}`);
+      if (seq !== listSeq) return;
       state.total = data.total || 0;
       const grid = $("grid");
       grid.innerHTML = "";
@@ -101,6 +106,7 @@ async function loadList() {
 async function openDetail(id) {
   try {
     const data = await apiJson(`${API}/app/flutter/public/template/${encodeURIComponent(id)}`);
+    if (!data.data) throw new Error("nicht gefunden");
     state.current = { kind: "template", ...data.data };
     state.elements = state.current.payload?.elements || [];
     $("detailTitle").textContent = `Vorlage ${id}`;
@@ -111,8 +117,10 @@ async function openDetail(id) {
     $("previewMode").checked = false;
     buildFieldForm();
     showDetail();
+    return true;
   } catch (err) {
-    $("status").textContent = `Fehler: ${err.message}`;
+    $("status").textContent = `Keine Vorlage mit ID „${id}" gefunden.`;
+    return false;
   }
 }
 
@@ -141,10 +149,13 @@ function buildFieldForm() {
   state.elements.forEach((el, index) => {
     if (!["text", "time", "qrcode", "barcode"].includes(el.type)) return;
     const label = document.createElement("label");
-    const value = el.type === "time" && !el.content ? "" : (el.content || "");
-    label.innerHTML = `${el.type} #${index} <input type="text" data-index="${index}" value="">`;
-    label.querySelector("input").value = value;
-    label.querySelector("input").placeholder = el.type === "time" ? "(aktuelles Datum)" : "(unverändert)";
+    label.textContent = `${el.type} #${index} `;
+    const input = document.createElement("input");
+    input.type = "text";
+    input.dataset.index = String(index);
+    input.value = el.type === "time" && !el.content ? "" : (el.content || "");
+    input.placeholder = el.type === "time" ? "(aktuelles Datum)" : "(unverändert)";
+    label.appendChild(input);
     form.appendChild(label);
   });
   if (!form.children.length) {
@@ -173,6 +184,7 @@ function buildPayload() {
   if (state.current.kind === "material") {
     const payload = { url: state.current.image };
     if (density) payload.density = Number(density);
+    payload.copies = Number($("copies").value) || 1;
     if ($("labelMode").checked) payload.label = true;
     return { service: "print_image", payload };
   }
@@ -188,13 +200,18 @@ async function printCurrent() {
   if (!state.current) return;
   const { service, payload } = buildPayload();
   const cfg = haConfig();
+  const printBtn = $("printBtn");
   if (!cfg?.url || !cfg?.token) {
-    copyYaml(service, payload);
-    $("printStatus").textContent = "Kein HA verbunden — YAML in Zwischenablage kopiert.";
+    if (await copyYaml(service, payload)) {
+      $("printStatus").textContent = "Kein HA verbunden — YAML in Zwischenablage kopiert.";
+    } else {
+      $("printStatus").textContent = "Kein HA verbunden und Zwischenablage nicht verfügbar.";
+    }
     return;
   }
   const address = $("haAddress").value.trim() || cfg.address || "";
   if (address) payload.address = address;
+  printBtn.disabled = true;
   $("printStatus").textContent = "Drucke …";
   try {
     const res = await fetch(`${cfg.url.replace(/\/$/, "")}/api/services/crafts_co_pocket_printer/${service}`, {
@@ -206,32 +223,23 @@ async function printCurrent() {
     $("printStatus").textContent = "✅ Gedruckt";
   } catch (err) {
     $("printStatus").textContent = `Fehler: ${err.message}`;
+  } finally {
+    printBtn.disabled = false;
   }
 }
 
-function yamlValue(value) {
-  if (typeof value === "string") return JSON.stringify(value);
-  if (typeof value === "number" || typeof value === "boolean") return String(value);
-  return JSON.stringify(value);
-}
-
-function copyYaml(service, payload) {
-  const lines = [`service: crafts_co_pocket_printer.${service}`, "data:"];
-  for (const [key, value] of Object.entries(payload)) {
-    if (key === "fields" && Object.keys(value).length) {
-      lines.push("  fields:");
-      for (const [fk, fv] of Object.entries(value)) lines.push(`    ${JSON.stringify(fk)}: ${yamlValue(fv)}`);
-    } else {
-      lines.push(`  ${key}: ${yamlValue(value)}`);
-    }
+async function copyYaml(service, payload) {
+  try {
+    await navigator.clipboard.writeText(DocLib.yamlLines(service, payload));
+    return true;
+  } catch {
+    return false;
   }
-  navigator.clipboard?.writeText(lines.join("\n"));
 }
 
 $("mode").addEventListener("change", (e) => {
   state.mode = e.target.value;
   state.category = "";
-  state.search = "";
   state.page = 1;
   $("search").value = "";
   $("size").hidden = state.mode !== "labels";
@@ -244,42 +252,25 @@ $("category").addEventListener("change", (e) => { state.category = e.target.valu
 // Server "names" are just timestamps (2026.08.10 …), so free-text search
 // is meaningless. The only stable handle is the template id (A90737, B1132).
 async function lookupById(id) {
-  id = id.trim();
-  if (!/^[A-Za-z]?\d{3,}$/.test(id)) {
+  if (!DocLib.isTemplateId(id)) {
     $("status").textContent = "Bitte eine Vorlagen-ID eingeben, z. B. A90737 oder B1132.";
     return;
   }
-  $("status").textContent = `Suche ${id} …`;
-  try {
-    const data = await apiJson(`${API}/app/flutter/public/template/${encodeURIComponent(id)}`);
-    if (!data.data) throw new Error("nicht gefunden");
-    $("status").textContent = "";
-    state.current = { kind: "template", ...data.data };
-    state.elements = state.current.payload?.elements || [];
-    $("detailTitle").textContent = `Vorlage ${id}`;
-    $("detailMeta").textContent =
-      `${state.current.width}×${state.current.height} mm · Papier: ${state.current.payload?.paper || "?"}`;
-    $("detailPreview").src = state.current.preview_url || "";
-    $("labelMode").checked = false;
-    $("previewMode").checked = false;
-    buildFieldForm();
-    showDetail();
-  } catch (err) {
-    $("status").textContent = `Keine Vorlage mit ID „${id}" gefunden.`;
-  }
+  $("status").textContent = `Suche ${id.trim()} …`;
+  await openDetail(id.trim());
 }
 
 let searchTimer;
 $("search").addEventListener("input", (e) => {
   clearTimeout(searchTimer);
-  const value = e.target.value;
-  if (/^[A-Za-z]?\d{3,}$/.test(value.trim())) {
-    searchTimer = setTimeout(() => lookupById(value), 600);
+  if (DocLib.isTemplateId(e.target.value)) {
+    searchTimer = setTimeout(() => lookupById(e.target.value), 600);
   }
 });
 $("search").addEventListener("keydown", (e) => {
   if (e.key === "Enter") { clearTimeout(searchTimer); lookupById(e.target.value); }
 });
+$("fieldForm").addEventListener("submit", (e) => e.preventDefault()); // Enter must not reload the page
 $("prevPage").addEventListener("click", () => { if (state.page > 1) { state.page--; loadList(); } });
 $("nextPage").addEventListener("click", () => { state.page++; loadList(); });
 $("back").addEventListener("click", () => { $("detail").hidden = true; $("gridWrap").hidden = false; });
