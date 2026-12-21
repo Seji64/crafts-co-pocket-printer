@@ -26,7 +26,8 @@ Bluetooth address manually.
   - `crafts_co_pocket_printer.print_image` — `url` or base64 `image_data`, optional `density`, `copies`, `label`, `invert`
   - `crafts_co_pocket_printer.print_template` — `template` + `fields` (built-in label templates, see below), optional `density`, `copies`, `label` (gap-label mode)
   - `crafts_co_pocket_printer.print_server_template` — `template` (server ID, e.g. `B1132`), optional `fields` (override element content by index or element id), `density`, `copies`, `label` (auto: on for `paper: gap`), `preview` (print the server preview image instead of rendering elements)
-  - `crafts_co_pocket_printer.list_server_templates` — fetch the live catalog from the Fichero server (`page`, `per_page`, `template_id`, `name`, `label_kind`, `categories`); returns `total`, `templates` and optionally `categories`
+  - `crafts_co_pocket_printer.list_server_templates` — fetch the live catalog from the Fichero server (`page`, `per_page`, `template_id`, `name`, `label_kind`, `width`, `height` for Etikettendruck sizes, `categories`); returns `total`, `templates` and optionally `categories`
+  - `crafts_co_pocket_printer.list_materials` — sticker catalog (`material_id`, `categories`); print via `print_image` with the cover URL
   - `crafts_co_pocket_printer.print_test` — optional `density`
   - `crafts_co_pocket_printer.get_info` — returns model/version/serial/battery/density/status
 
