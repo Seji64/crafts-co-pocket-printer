@@ -183,7 +183,8 @@ class DpL1sPrinter:
         )
 
 
-async def _async_print_image_service(hass: HomeAssistant, call: ServiceCall) -> None:
+async def _async_print_image_service(call: ServiceCall) -> None:
+    hass = call.hass
     printer_obj = _printer_for_call(hass, call)
     if call.data.get("image_data"):
         raw = base64.b64decode(call.data["image_data"])
