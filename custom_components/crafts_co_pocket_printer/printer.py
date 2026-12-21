@@ -11,10 +11,13 @@ service ``ff00``, write characteristic ``ff02`` and notify ``ff01``.
 from __future__ import annotations
 
 import asyncio
+import logging
 from dataclasses import dataclass, field
 from typing import Any
 
 from PIL import Image, ImageDraw, ImageFont
+
+_LOGGER = logging.getLogger(__name__)
 
 SERVICE_UUID = "0000ff00-0000-1000-8000-00805f9b34fb"
 WRITE_CHAR_UUID = "0000ff02-0000-1000-8000-00805f9b34fb"
@@ -186,8 +189,13 @@ async def _command(client: Any, cmd: bytes, wait: float = 0.3) -> None:
 
 
 async def _write_chunked(client: Any, data: bytes) -> None:
-    """Write data in chunks capped by the negotiated ATT MTU when known."""
-    chunk_size = CHUNK_SIZE
+    """Write data in chunks capped by the negotiated ATT MTU when known.
+
+    Keep chunks small (<=244 bytes) and pace them: ESPHome Bluetooth
+    proxies drop oversized / too-fast write-without-response packets
+    silently, which looks like a successful print that never happens.
+    """
+    chunk_size = 244
     try:
         char = client.services.get_characteristic(WRITE_CHAR_UUID)
     except Exception:  # services not (yet) available on some backends
@@ -197,12 +205,19 @@ async def _write_chunked(client: Any, data: bytes) -> None:
             if char.max_write_without_response_size > 20:
                 break
             await asyncio.sleep(0.1)
-        chunk_size = min(CHUNK_SIZE, char.max_write_without_response_size)
+        if char.max_write_without_response_size > 20:
+            chunk_size = min(chunk_size, char.max_write_without_response_size)
+    _LOGGER.debug(
+        "Writing %d bytes in %d-byte chunks (max_write_without_response_size=%s)",
+        len(data),
+        chunk_size,
+        getattr(char, "max_write_without_response_size", None) if char else None,
+    )
     sent = 0
     while sent < len(data):
         await _write(client, data[sent : sent + chunk_size])
         sent += chunk_size
-        await asyncio.sleep(CHUNK_DELAY)
+        await asyncio.sleep(0.05)
 
 
 def _decode_text(raw: bytes) -> str | None:
@@ -256,6 +271,10 @@ async def print_image_to_client(
     """
     bitmap_data, width_bytes, height_px = image_to_bitmap(img, width_px)
     gs_command = build_gs_v0(bitmap_data, width_bytes, height_px)
+    _LOGGER.debug(
+        "Print job: %dx%d px, %d bitmap bytes, density=%s copies=%d label=%s",
+        width_px, height_px, len(bitmap_data), density, copies, label_mode,
+    )
     copies = max(1, copies)
     if density is not None:
         await _command(client, bytes([0x10, 0xFF, 0x10, 0x00, max(0, min(2, density))]))
