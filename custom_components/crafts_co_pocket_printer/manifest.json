@@ -12,8 +12,7 @@
     {"local_name": "C&Co*", "connectable": false},
     {"local_name": "CRAFTS*", "connectable": false},
     {"local_name": "Crafts*", "connectable": false},
-    {"local_name": "DP-L1S*", "connectable": false},
-    {"local_name": "LJ*", "connectable": false}
+    {"local_name": "DP-L1S*", "connectable": false}
   ],
   "requirements": ["Pillow>=10.3.0"],
   "version": "0.1.0"
