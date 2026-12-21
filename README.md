@@ -1,4 +1,4 @@
-# DP-L1S Thermal Pocket Printer — Home Assistant
+# Crafts & Co Pocket Printer — Home Assistant
 
 Print from Home Assistant to a **DP-L1S** thermal pocket printer (sold as
 **Crafts & Co 3128 / Mini Pocket Printer**, LuckPrinter-SDK family) over
@@ -11,7 +11,7 @@ not required.
 
 ## Install
 
-[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Seji64&repository=dp-l1s-ha&category=integration)
+[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Seji64&repository=crafts-co-pocket-printer&category=integration)
 
 Then add the integration in Home Assistant. Keep the printer switched on
 near a Bluetooth proxy; it is discovered automatically, or enter its
@@ -22,10 +22,10 @@ Bluetooth address manually.
 - Buttons: **Print test pattern**, **Refresh info**
 - Sensors: **Battery**, **Model**
 - Services:
-  - `dp_l1s.print_text` — `text`, optional `density` (0–2), `copies`, `label`, `font_size`
-  - `dp_l1s.print_image` — `url` or base64 `image_data`, optional `density`, `copies`, `label`, `invert`
-  - `dp_l1s.print_test` — optional `density`
-  - `dp_l1s.get_info` — returns model/version/serial/battery/density/status
+  - `crafts_co_pocket_printer.print_text` — `text`, optional `density` (0–2), `copies`, `label`, `font_size`
+  - `crafts_co_pocket_printer.print_image` — `url` or base64 `image_data`, optional `density`, `copies`, `label`, `invert`
+  - `crafts_co_pocket_printer.print_test` — optional `density`
+  - `crafts_co_pocket_printer.get_info` — returns model/version/serial/battery/density/status
 
 All services accept an optional `address` when more than one printer is
 configured.

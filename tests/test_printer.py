@@ -3,11 +3,20 @@ import asyncio
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "custom_components"))
+import importlib.util
+import sys
+from pathlib import Path
 
 from PIL import Image  # noqa: E402
 
-from dp_l1s import printer  # noqa: E402
+_spec = importlib.util.spec_from_file_location(
+    "printer_under_test",
+    Path(__file__).resolve().parents[1]
+    / "custom_components/crafts_co_pocket_printer/printer.py",
+)
+printer = importlib.util.module_from_spec(_spec)
+sys.modules[_spec.name] = printer
+_spec.loader.exec_module(printer)
 
 
 class FakeChar:

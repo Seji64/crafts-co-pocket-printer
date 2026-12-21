@@ -1,13 +1,13 @@
 {
-  "domain": "dp_l1s",
-  "name": "DP-L1S Thermal Pocket Printer",
+  "domain": "crafts_co_pocket_printer",
+  "name": "Crafts & Co Pocket Printer",
   "codeowners": [],
   "config_flow": true,
   "dependencies": ["bluetooth"],
-  "documentation": "https://github.com/Seji64/dp-l1s-ha",
+  "documentation": "https://github.com/Seji64/crafts-co-pocket-printer",
   "integration_type": "device",
   "iot_class": "local_push",
-  "issue_tracker": "https://github.com/Seji64/dp-l1s-ha/issues",
+  "issue_tracker": "https://github.com/Seji64/crafts-co-pocket-printer/issues",
   "bluetooth": [
     {"local_name": "C&Co*", "connectable": false},
     {"local_name": "*_BLE", "connectable": false},
