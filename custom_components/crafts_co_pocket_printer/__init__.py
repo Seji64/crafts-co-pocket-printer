@@ -196,8 +196,8 @@ def _printer_for_call(hass: HomeAssistant, call: ServiceCall) -> DpL1sPrinter:
 
 
 async def _async_setup_services(hass: HomeAssistant) -> None:
-    if hass.services.has_service(DOMAIN, "print_test"):
-        return
+    # async_register replaces any previous registration, so this is safe
+    # to run on every setup (including reloads after Marketplace updates).
     hass.services.async_register(
         DOMAIN,
         "print_text",
