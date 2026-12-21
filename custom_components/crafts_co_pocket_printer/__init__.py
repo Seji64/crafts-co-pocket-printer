@@ -89,16 +89,24 @@ class DpL1sPrinter:
         """Open a proxy-aware BLE session and start notifications."""
         device = await self._resolve_device()
         session = printer_lib.PrinterSession()
-        async with BleakClient(device, timeout=15.0) as client:
-            await client.start_notify(
-                printer_lib.NOTIFY_CHAR_UUID, session._handler
-            )
-            try:
-                await asyncio.sleep(0.3)
-                yield client, session
-            finally:
-                with suppress(Exception):
-                    await client.stop_notify(printer_lib.NOTIFY_CHAR_UUID)
+        try:
+            async with BleakClient(device, timeout=15.0) as client:
+                await client.start_notify(
+                    printer_lib.NOTIFY_CHAR_UUID, session._handler
+                )
+                try:
+                    await asyncio.sleep(0.3)
+                    yield client, session
+                finally:
+                    with suppress(Exception):
+                        await client.stop_notify(printer_lib.NOTIFY_CHAR_UUID)
+        except Exception as exc:  # noqa: BLE001 - surface BLE failures as HA errors
+            if isinstance(exc, HomeAssistantError):
+                raise
+            raise HomeAssistantError(
+                f"Could not connect to printer {self.address}: {exc} — "
+                "is it switched on and awake (press its button)?"
+            ) from exc
 
     async def async_refresh_info(self) -> dict[str, Any]:
         async with self.lock:
