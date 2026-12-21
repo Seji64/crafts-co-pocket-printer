@@ -76,6 +76,149 @@ data:
     password: geheim123
 ```
 
+## Examples
+
+All examples assume a single configured printer, so `address` can be
+omitted. In the Home Assistant UI, use **Developer tools → Actions**,
+pick the service, and paste the data block.
+
+### Shopping list (text)
+
+```yaml
+service: crafts_co_pocket_printer.print_text
+data:
+  text: |
+    Einkauf
+    -------
+    Milch
+    Brot
+    Eier (12)
+    Kaffee
+  density: 1
+  copies: 1
+```
+
+### Built-in Wi-Fi label (QR code + password)
+
+```yaml
+service: crafts_co_pocket_printer.print_template
+data:
+  template: wifi
+  fields:
+    ssid: DeinWLAN
+    password: geheim123
+```
+
+### Price tag with barcode
+
+```yaml
+service: crafts_co_pocket_printer.print_template
+data:
+  template: price_tag
+  fields:
+    name: Kaffee Bohnen
+    price: "4,99 €"
+    unit: 500 g
+    barcode: "401234567890"
+  label: true   # gap-fed label roll
+```
+
+### Print a template from the Fichero server
+
+1. Browse the catalog (returns `total`, `templates`, and with
+   `categories: true` the category tree):
+
+```yaml
+service: crafts_co_pocket_printer.list_server_templates
+data:
+  page: 1
+  per_page: 20
+  categories: true
+```
+
+Filter by a category child id (e.g. `1052` for “Others”) or by name:
+
+```yaml
+service: crafts_co_pocket_printer.list_server_templates
+data:
+  page: 1
+  per_page: 20
+  template_id: "1052"
+```
+
+2. Print one by its server id. Elements are rendered locally;
+   `label` turns on automatically for `paper: gap` templates:
+
+```yaml
+service: crafts_co_pocket_printer.print_server_template
+data:
+  template: B1132
+```
+
+3. Override element content by index (elements are in z-order, starting
+   at `"0"`) or by element id. Use `preview: true` to print the
+   server's preview image instead of rendering the elements:
+
+```yaml
+service: crafts_co_pocket_printer.print_server_template
+data:
+  template: B1132
+  fields:
+    "1": "2026.12.24"   # the date element
+    "3": "Kuchen"
+```
+
+### Print an image from a URL
+
+```yaml
+service: crafts_co_pocket_printer.print_image
+data:
+  url: "https://example.org/label.png"
+  density: 2
+```
+
+### Automations
+
+Print the shopping list when a to-do list changes (example with the
+built-in `shopping_list` template):
+
+```yaml
+automation:
+  - alias: "Print shopping list"
+    trigger:
+      - platform: state
+        entity_id: todo.einkauf
+    action:
+      - service: crafts_co_pocket_printer.print_template
+        data:
+          template: shopping_list
+          fields:
+            title: Einkauf
+            items: |
+              {% for item in state_attr('todo.einkauf', 'items') %}{{ item.summary }}
+              {% endfor %}
+```
+
+Print a Wi-Fi label once, when a label roll is inserted (button
+example — trigger on a button press instead):
+
+```yaml
+automation:
+  - alias: "Print Wi-Fi label"
+    trigger:
+      - platform: state
+        entity_id: button.echo_wohnzimmer_action
+        to: "on"
+    action:
+      - service: crafts_co_pocket_printer.print_template
+        data:
+          template: wifi
+          fields:
+            ssid: DeinWLAN
+            password: geheim123
+          label: true
+```
+
 ## Notes
 
 - Paper: 56 mm thermal rolls; label/sticker mode uses gap detection.
