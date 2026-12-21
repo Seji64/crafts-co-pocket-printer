@@ -62,16 +62,22 @@ async def fetch_template_list(
     session: Any,
     *,
     page: int = 1,
-    per_page: int = 20,
+    per_page: int = 24,
     template_id: str | None = None,
     name: str | None = None,
     label_kind: str = "0",
+    width: int | None = None,
+    height: int | None = None,
 ) -> dict[str, Any]:
-    params = {"page": page, "per_page": per_page, "labelKind": label_kind}
+    params: dict[str, Any] = {"page": page, "per_page": per_page, "labelKind": label_kind}
     if template_id:
         params["template_id"] = template_id
     if name:
         params["name"] = name
+    if width is not None:
+        params["width"] = width
+    if height is not None:
+        params["height"] = height
     payload = await _fetch_json(
         session, f"{API_BASE}/app/flutter/public/template_list?{urlencode(params)}"
     )

@@ -325,6 +325,8 @@ async def _async_setup_services(hass: HomeAssistant) -> None:
                 vol.Optional("template_id"): str,
                 vol.Optional("name"): str,
                 vol.Optional("label_kind", default="0"): str,
+                vol.Optional("width"): vol.All(vol.Coerce(int), vol.Range(min=1, max=200)),
+                vol.Optional("height"): vol.All(vol.Coerce(int), vol.Range(min=1, max=200)),
                 vol.Optional("categories", default=False): bool,
             }
         ),
@@ -398,10 +400,12 @@ async def _handle_list_server_templates(call: ServiceCall) -> dict[str, Any]:
         result = await server_templates_lib.fetch_template_list(
             session,
             page=call.data.get("page", 1),
-            per_page=call.data.get("per_page", 20),
+            per_page=call.data.get("per_page", 24),
             template_id=call.data.get("template_id"),
             name=call.data.get("name"),
             label_kind=call.data.get("label_kind", "0"),
+            width=call.data.get("width"),
+            height=call.data.get("height"),
         )
         if call.data.get("categories"):
             result["categories"] = await server_templates_lib.fetch_categories(

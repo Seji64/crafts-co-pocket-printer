@@ -2,7 +2,7 @@
 
 const API = "https://api.fichero.luckjingle.com/api/apis";
 const PER_PAGE = 24;
-const state = { page: 1, total: 0, category: "", search: "", mode: "templates", current: null, elements: [] };
+const state = { page: 1, total: 0, category: "", search: "", mode: "templates", size: "50x15", current: null, elements: [] };
 
 const $ = (id) => document.getElementById(id);
 
@@ -74,6 +74,11 @@ async function loadList() {
       const params = new URLSearchParams({
         page: String(state.page), per_page: String(PER_PAGE), labelKind: "0",
       });
+      if (state.mode === "labels") {
+        const [w, h] = state.size.split("x");
+        params.set("width", w);
+        params.set("height", h);
+      }
       if (state.category) params.set("template_id", state.category);
       if (state.search) params.set("name", state.search);
       const data = await apiJson(`${API}/app/flutter/public/template_list?${params}`);
@@ -229,9 +234,11 @@ $("mode").addEventListener("change", (e) => {
   state.search = "";
   state.page = 1;
   $("search").value = "";
+  $("size").hidden = state.mode !== "labels";
   loadCategories();
   loadList();
 });
+$("size").addEventListener("change", (e) => { state.size = e.target.value; state.page = 1; loadList(); });
 $("category").addEventListener("change", (e) => { state.category = e.target.value; state.page = 1; loadList(); });
 let searchTimer;
 $("search").addEventListener("input", (e) => {
