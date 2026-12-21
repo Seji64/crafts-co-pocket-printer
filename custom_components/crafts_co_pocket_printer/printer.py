@@ -207,7 +207,7 @@ async def _write_chunked(client: Any, data: bytes) -> None:
             await asyncio.sleep(0.1)
         if char.max_write_without_response_size > 20:
             chunk_size = min(chunk_size, char.max_write_without_response_size)
-    _LOGGER.debug(
+    _LOGGER.info(
         "Writing %d bytes in %d-byte chunks (max_write_without_response_size=%s)",
         len(data),
         chunk_size,
@@ -218,6 +218,7 @@ async def _write_chunked(client: Any, data: bytes) -> None:
         await _write(client, data[sent : sent + chunk_size])
         sent += chunk_size
         await asyncio.sleep(0.05)
+    _LOGGER.info("Write complete: %d bytes sent", sent)
 
 
 def _decode_text(raw: bytes) -> str | None:
@@ -240,8 +241,15 @@ async def query_info(client: Any, session: PrinterSession) -> dict[str, Any]:
     info: dict[str, Any] = {}
     for label, cmd in INFO_QUERIES:
         session.clear()
-        await _command(client, cmd, wait=0.5)
+        await _command(client, cmd, wait=1.2)
         raw = session.last
+        _LOGGER.info(
+            "Info query %s cmd=%s -> %d response(s): %s",
+            label,
+            cmd.hex(),
+            len(session.responses),
+            [r.hex() for r in session.responses],
+        )
         if raw is None:
             info[label] = None
             continue
@@ -271,7 +279,7 @@ async def print_image_to_client(
     """
     bitmap_data, width_bytes, height_px = image_to_bitmap(img, width_px)
     gs_command = build_gs_v0(bitmap_data, width_bytes, height_px)
-    _LOGGER.debug(
+    _LOGGER.info(
         "Print job: %dx%d px, %d bitmap bytes, density=%s copies=%d label=%s",
         width_px, height_px, len(bitmap_data), density, copies, label_mode,
     )
@@ -279,8 +287,11 @@ async def print_image_to_client(
     if density is not None:
         await _command(client, bytes([0x10, 0xFF, 0x10, 0x00, max(0, min(2, density))]))
     for copy in range(copies):
+        _LOGGER.info("Print copy %d/%d: enable", copy + 1, copies)
         await _command(client, bytes([0x10, 0xFF, 0xF1, 0x03]))  # enable
+        _LOGGER.info("Print copy %d/%d: wake", copy + 1, copies)
         await _command(client, bytes(12))  # wake up
+        _LOGGER.info("Print copy %d/%d: sending bitmap", copy + 1, copies)
         if label_mode and copy == 0:
             await _command(client, bytes([0x1F, 0x11, 0x51]))
         await _write_chunked(client, gs_command)
