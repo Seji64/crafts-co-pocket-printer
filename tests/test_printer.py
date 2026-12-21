@@ -1,12 +1,8 @@
 """Standalone tests for printer.py — no Home Assistant needed."""
 import asyncio
-import sys
-from pathlib import Path
-
 import importlib.util
 import sys
 from pathlib import Path
-
 from PIL import Image  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location(
@@ -130,6 +126,43 @@ async def _info_flow():
 def test_print_and_info_flow():
     asyncio.run(_print_flow())
     asyncio.run(_info_flow())
+
+
+async def _chunk_respects_mtu():
+    class Char20:
+        max_write_without_response_size = 20
+
+    class Services20:
+        def get_characteristic(self, _uuid):
+            return Char20()
+
+    client = FakeClient()
+    client.services = Services20()
+    await printer._write_chunked(client, bytes(range(50)))
+    assert [len(data) for _uuid, data in client.writes] == [20, 20, 10]
+
+
+def test_chunk_respects_mtu_20():
+    asyncio.run(_chunk_respects_mtu())
+
+
+async def _info_density():
+    session = printer.PrinterSession()
+
+    class DensityClient(FakeClient):
+        async def write_gatt_char(self, uuid, data, response=False):
+            await super().write_gatt_char(uuid, data, response=response)
+            if bytes(data) == bytes([0x10, 0xFF, 0x11]):
+                self._handler(None, bytearray([1, 0, 0]))
+
+    client = DensityClient()
+    await client.start_notify(printer.NOTIFY_CHAR_UUID, session._handler)
+    info = await printer.query_info(client, session)
+    assert info["density"] == 1
+
+
+def test_info_density_first_byte():
+    asyncio.run(_info_density())
 
 
 if __name__ == "__main__":

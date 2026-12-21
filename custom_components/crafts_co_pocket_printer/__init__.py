@@ -105,28 +105,6 @@ class DpL1sPrinter:
         self.async_update_listeners()
         return self.info
 
-    async def async_diagnose(self) -> dict[str, Any]:
-        """Raw info responses + negotiated write size (for troubleshooting)."""
-        async with self.lock:
-            async with self._session() as (client, session):
-                raw = await printer_lib.query_info_raw(client, session)
-                try:
-                    char = client.services.get_characteristic(
-                        printer_lib.WRITE_CHAR_UUID
-                    )
-                    write_size = getattr(
-                        char, "max_write_without_response_size", None
-                    )
-                except Exception as exc:  # noqa: BLE001
-                    write_size = f"error: {exc}"
-                return {
-                    "raw_info": raw,
-                    "max_write_without_response_size": write_size,
-                    "services": [
-                        str(s) for s in getattr(client, "services", []) or []
-                    ],
-                }
-
     async def async_print_image(
         self, img: Image.Image, *, density: int | None = None, copies: int = 1,
         label_mode: bool = False, feed: int = printer_lib.DEFAULT_FEED,
@@ -248,13 +226,6 @@ async def _async_setup_services(hass: HomeAssistant) -> None:
     )
     hass.services.async_register(
         DOMAIN,
-        "diagnose",
-        _handle_diagnose,
-        schema=vol.Schema({vol.Optional(CONF_ADDRESS): _ADDRESS_SCHEMA}),
-        supports_response=SupportsResponse.OPTIONAL,
-    )
-    hass.services.async_register(
-        DOMAIN,
         "get_info",
         _handle_get_info,
         schema=vol.Schema({vol.Optional(CONF_ADDRESS): _ADDRESS_SCHEMA}),
@@ -276,10 +247,6 @@ async def _handle_print_test(hass: HomeAssistant, call: ServiceCall) -> None:
     await _printer_for_call(hass, call).async_print_test(
         density=call.data.get("density")
     )
-
-
-async def _handle_diagnose(call: ServiceCall) -> dict[str, Any]:
-    return await _printer_for_call(call.hass, call).async_diagnose()
 
 
 async def _handle_get_info(call: ServiceCall) -> dict[str, Any]:

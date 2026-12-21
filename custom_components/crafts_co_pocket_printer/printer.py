@@ -19,14 +19,11 @@ from PIL import Image, ImageDraw, ImageFont
 
 _LOGGER = logging.getLogger(__name__)
 
-SERVICE_UUID = "0000ff00-0000-1000-8000-00805f9b34fb"
 WRITE_CHAR_UUID = "0000ff02-0000-1000-8000-00805f9b34fb"
 NOTIFY_CHAR_UUID = "0000ff01-0000-1000-8000-00805f9b34fb"
 
 DEFAULT_WIDTH = 384
 DEFAULT_FEED = 80
-CHUNK_SIZE = 512
-CHUNK_DELAY = 0.01
 
 # Advertisement names seen for this hardware family (also used by the
 # upstream CLI's name scan). Matching is case-insensitive substring.
@@ -175,6 +172,10 @@ class PrinterSession:
     def last(self) -> bytes | None:
         return self.responses[-1] if self.responses else None
 
+    @property
+    def first(self) -> bytes | None:
+        return self.responses[0] if self.responses else None
+
     def clear(self) -> None:
         self.responses.clear()
 
@@ -189,11 +190,12 @@ async def _command(client: Any, cmd: bytes, wait: float = 0.3) -> None:
 
 
 async def _write_chunked(client: Any, data: bytes) -> None:
-    """Write data in chunks capped by the negotiated ATT MTU when known.
+    """Write data in chunks no larger than the negotiated ATT MTU.
 
-    Keep chunks small (<=244 bytes) and pace them: ESPHome Bluetooth
-    proxies drop oversized / too-fast write-without-response packets
-    silently, which looks like a successful print that never happens.
+    Respect the reported ``max_write_without_response_size`` even when it
+    is still the ATT minimum (20): oversized write-without-response
+    packets are dropped by BlueZ/ESPHome proxies instead of being
+    trimmed, which looks like a successful print that never happens.
     """
     chunk_size = 244
     try:
@@ -201,12 +203,16 @@ async def _write_chunked(client: Any, data: bytes) -> None:
     except Exception:  # services not (yet) available on some backends
         char = None
     if char is not None:
+        # Services may be populated before MTU negotiation finishes;
+        # wait briefly for a real value, but never send above it.
         for _ in range(20):
-            if char.max_write_without_response_size > 20:
+            if char.max_write_without_response_size > 0:
                 break
             await asyncio.sleep(0.1)
-        if char.max_write_without_response_size > 20:
-            chunk_size = min(chunk_size, char.max_write_without_response_size)
+        if char.max_write_without_response_size > 0:
+            chunk_size = min(
+                chunk_size, char.max_write_without_response_size
+            )
     _LOGGER.info(
         "Writing %d bytes in %d-byte chunks (max_write_without_response_size=%s)",
         len(data),
@@ -236,23 +242,15 @@ def parse_status(raw: bytes) -> list[str]:
     return [name for mask, name in STATUS_FLAGS if raw[0] & mask]
 
 
-async def query_info_raw(client: Any, session: PrinterSession) -> dict[str, Any]:
-    """Like query_info but returns every raw response hex per query."""
-    raw_info: dict[str, Any] = {}
-    for label, cmd in INFO_QUERIES:
-        session.clear()
-        await _command(client, cmd, wait=1.2)
-        raw_info[label] = [r.hex() for r in session.responses]
-    return raw_info
-
-
 async def query_info(client: Any, session: PrinterSession) -> dict[str, Any]:
     """Query model/version/serial/battery/density/status. Printer must be connected."""
     info: dict[str, Any] = {}
     for label, cmd in INFO_QUERIES:
         session.clear()
         await _command(client, cmd, wait=1.2)
-        raw = session.last
+        # First response belongs to this query; later packets may be
+        # delayed leftovers from previous queries.
+        raw = session.first
         _LOGGER.info(
             "Info query %s cmd=%s -> %d response(s): %s",
             label,
@@ -265,6 +263,9 @@ async def query_info(client: Any, session: PrinterSession) -> dict[str, Any]:
             continue
         if label == "battery" and len(raw) >= 2:
             info[label] = raw[1]
+            continue
+        if label == "density" and raw:
+            info[label] = raw[0]
             continue
         if label == "status":
             info[label] = parse_status(raw)
