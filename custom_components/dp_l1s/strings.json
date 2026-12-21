@@ -1,0 +1,46 @@
+{
+  "title": "DP-L1S Thermal Pocket Printer",
+  "config": {
+    "step": {
+      "user": {
+        "title": "DP-L1S Pocket Printer",
+        "description": "Enter the Bluetooth address of your DP-L1S / Crafts & Co pocket printer (e.g. C&Co 3128_BLE). Keep the printer switched on nearby.",
+        "data": {
+          "name": "Name",
+          "address": "Bluetooth address"
+        }
+      },
+      "bluetooth_confirm": {
+        "title": "Confirm printer",
+        "description": "A pocket printer was discovered via Bluetooth.",
+        "data": {
+          "name": "Name",
+          "address": "Bluetooth address"
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure printer",
+        "description": "Update the Bluetooth address of this printer.",
+        "data": {
+          "address": "Bluetooth address"
+        }
+      }
+    },
+    "error": {
+      "invalid_address": "The Bluetooth address is not valid."
+    },
+    "abort": {
+      "already_configured": "This printer is already configured."
+    }
+  },
+  "entity": {
+    "button": {
+      "print_test": {"name": "Print test pattern"},
+      "refresh_info": {"name": "Refresh info"}
+    },
+    "sensor": {
+      "battery": {"name": "Battery"},
+      "model": {"name": "Model"}
+    }
+  }
+}
